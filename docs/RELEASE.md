@@ -29,32 +29,61 @@ die bezahlte Mitgliedschaft im Apple Developer Program voraus.
 Das muss auf dem Rechner passieren, auf dem später signiert wird: dabei entsteht der private
 Schlüssel, und der verlässt diesen Mac nie.
 
-1. **Schlüsselbundverwaltung** öffnen.
-2. Menü **Schlüsselbundverwaltung → Zertifikatsassistent → Zertifikat von einer
-   Zertifizierungsinstanz anfordern…**
-3. Ausfüllen:
-   - **E-Mail-Adresse des Benutzers:** deine Apple-ID
-   - **Allgemeiner Name:** `Enes Kul`
-   - **E-Mail-Adresse der CA:** leer lassen
-   - **Anforderung:** *Auf der Festplatte sichern* — **nicht** *Per E-Mail an die CA senden*
-   - *Schlüsselpaar-Informationen angeben* ankreuzen
-4. **Fortfahren** → Speicherort wählen.
-5. **Schlüsselgröße 2048 Bit**, **Algorithmus RSA** → **Fortfahren**.
+Der sichere Weg ist das Terminal — der Zertifikatsassistent der Schlüsselbundverwaltung tut
+dasselbe, ist unter macOS 26 aber schwer zu finden (die App liegt nicht mehr unter
+*Dienstprogramme*, sondern unter
+`/System/Library/CoreServices/Applications/Keychain Access.app`).
 
-Ergebnis: eine Datei `CertificateSigningRequest.certSigningRequest`.
+```bash
+mkdir -p ~/Developer-ID-Zertifikat && chmod 700 ~/Developer-ID-Zertifikat
+cd ~/Developer-ID-Zertifikat
+openssl genrsa -out developerID.key 2048
+chmod 600 developerID.key
+openssl req -new -key developerID.key -out developerID.csr -subj "/CN=Enes Kul/C=DE"
+# Apples Dateiauswahl filtert auf diese Endung:
+cp developerID.csr CertificateSigningRequest.certSigningRequest
+```
+
+Kontrolle:
+
+```bash
+openssl req -in developerID.csr -noout -subject -verify
+# erwartet: "Certificate request self-signature verify OK"
+```
 
 ### 1b — Im Portal einreichen
 
 1. <https://developer.apple.com/account/resources/certificates/add>
 2. Unter **Software** → **Developer ID Application** → **Continue**.
 3. **Profile Type:** **G2 Sub-CA (Xcode 11.4.1 or later)**.
-4. Die `.certSigningRequest` hochladen → **Continue** → **Download**.
+4. `CertificateSigningRequest.certSigningRequest` hochladen → **Continue** → **Download**.
 
-### 1c — Einspielen
+Ergebnis: `developerID_application.cer` im Download-Ordner.
 
-Die heruntergeladene `.cer`-Datei **doppelklicken**. Sie landet im Schlüsselbund und findet
-dort den privaten Schlüssel aus 1a. Fragt ein Dialog nach dem Schlüsselbund: **Anmeldung**,
-nicht „System".
+### 1c — Mit dem Schlüssel zusammenführen und einspielen
+
+**Nicht doppelklicken.** Der private Schlüssel liegt als Datei und nicht im Schlüsselbund; ein
+Doppelklick fände seinen Partner nicht. Stattdessen:
+
+```bash
+cd ~/Developer-ID-Zertifikat
+cp ~/Downloads/developerID_application.cer .
+openssl x509 -inform DER -in developerID_application.cer -out developerID_application.pem
+
+# Gehören Schlüssel und Zertifikat zusammen? Beide Zeilen müssen gleich sein.
+openssl rsa  -in developerID.key            -noout -modulus | openssl md5
+openssl x509 -in developerID_application.pem -noout -modulus | openssl md5
+
+# In den Anmeldeschlüsselbund importieren
+PW=$(openssl rand -hex 16)
+openssl pkcs12 -export -legacy \
+  -inkey developerID.key -in developerID_application.pem \
+  -name "Developer ID Application: Enes Kul (2494AUQ9YE)" \
+  -out import-temp.p12 -passout pass:"$PW"
+security import import-temp.p12 -k ~/Library/Keychains/login.keychain-db -P "$PW" \
+  -T /usr/bin/codesign -T /usr/bin/security -T /usr/bin/productbuild
+rm -f import-temp.p12
+```
 
 ### 1d — Prüfen
 
@@ -73,20 +102,49 @@ Die Klammer ist hier die **Team-ID** — bei „Developer ID"-Zertifikaten steht
 steckt im `OU`-Feld. Nicht verwechseln.) Taucht nur „Apple Development: …" auf, hat Schritt 1
 nicht funktioniert — ohne dieses Zertifikat ist der Rest sinnlos.
 
+Der Beweis, dass damit auch wirklich unterschrieben werden kann — an einer Wegwerfdatei, nicht
+an der App:
+
+```bash
+T=$(mktemp -d); cp /bin/echo "$T/probe"
+codesign --force --timestamp --options runtime \
+  --sign "Developer ID Application: Enes Kul (2494AUQ9YE)" "$T/probe"
+codesign --verify --strict --verbose=2 "$T/probe"
+codesign -dv --verbose=4 "$T/probe" 2>&1 | grep -E "Authority|TeamIdentifier|flags"
+rm -rf "$T"
+```
+
+Erwartet: `valid on disk`, `flags=0x10000(runtime)`, und die drei Autoritäten
+*Developer ID Application → Developer ID Certification Authority → Apple Root CA*.
+
+Dass `--timestamp` durchläuft, ist mehr als eine Formalie: der Zeitstempel hält die Signatur
+gültig, **nachdem das Zertifikat abgelaufen ist**. Ohne ihn würden ausgelieferte Versionen am
+Ablauftag unbrauchbar. Das Ablaufdatum selbst steht in der Ausgabe von
+`security find-certificate -c "Developer ID Application" -p | openssl x509 -noout -dates`.
+
 ### 1e — Den privaten Schlüssel sichern
 
 Nicht aufschieben. Apple kann dir das Zertifikat jederzeit neu ausstellen, den privaten
 Schlüssel nie. Ohne ihn lässt sich keine Aktualisierung mehr unterschreiben, die zu den schon
 ausgelieferten Versionen passt.
 
-Schlüsselbundverwaltung → links **Anmeldung**, oben **Meine Zertifikate** → Eintrag
-„Developer ID Application: Enes Kul" → Rechtsklick → **Exportieren…** → Format **Personal
-Information Exchange (.p12)** → Passwort setzen → an einen Ort legen, der ein
-Festplattenversagen überlebt.
+Nach 1c liegt der Schlüssel noch **unverschlüsselt** als Datei. Also in eine passwortgeschützte
+Sicherung packen und das Rohmaterial wegwerfen:
 
-Wichtig ist der Eintrag unter **Meine Zertifikate**, nicht der unter „Zertifikate": nur
-dieser enthält den privaten Schlüssel. Erkennbar daran, dass er sich aufklappen lässt und
-darunter ein Schlüssel hängt.
+```bash
+cd ~/Developer-ID-Zertifikat
+openssl pkcs12 -export -legacy \
+  -inkey developerID.key -in developerID_application.pem \
+  -name "Developer ID Application: Enes Kul (2494AUQ9YE)" \
+  -out DeveloperID-Backup.p12          # fragt interaktiv nach einem Passwort
+
+openssl pkcs12 -in DeveloperID-Backup.p12 -nokeys -noout -legacy && echo "Sicherung lesbar"
+rm -P developerID.key developerID.csr CertificateSigningRequest.certSigningRequest
+```
+
+Die `DeveloperID-Backup.p12` gehört an einen Ort, der ein Festplattenversagen überlebt, das
+Passwort in den Passwortmanager. Mit beidem zusammen lässt sich die Signieridentität auf jedem
+Mac wiederherstellen.
 
 > Erzeug das Zertifikat **einmal**. Apple begrenzt die Zahl gültiger Developer IDs pro Konto;
 > jeder Fehlversuch verbraucht einen Platz. Überflüssige lassen sich im Portal zurückziehen —
