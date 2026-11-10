@@ -922,6 +922,26 @@ export const de = {
   'runs.label.goal-tickets': 'Ticketplanung',
   'runs.label.goal-worker': 'Ticketarbeit',
   'runs.label.goal-review': 'Abnahme',
+  // Auslieferung: Start bei der Anmeldung und Aktualisierung
+  'settings.openAtLogin': 'Beim Anmelden starten',
+  'settings.openAtLoginHint': 'Die App startet mit dem Rechner und steht im Hintergrund bereit. Wirkt nur in der installierten App, nicht im Entwicklungsbetrieb.',
+  'settings.update': 'Aktualisierung',
+  'settings.update.intro': 'Die App sieht beim Start und danach alle sechs Stunden nach einer neuen Version und lädt sie im Hintergrund. Eingespielt wird sie erst beim nächsten Beenden — ein laufender Agent wird dafür nie abgebrochen.',
+  'settings.update.current': 'Installierte Version',
+  'settings.update.check': 'Nach Updates suchen',
+  'settings.update.checking': 'Sucht …',
+  'settings.update.upToDate': 'Die App ist aktuell',
+  'settings.update.lastChecked': 'Zuletzt gesucht: {when}',
+  'settings.update.never': 'Noch nicht gesucht',
+  'settings.update.downloading': 'Version {version} wird geladen ({percent} %)',
+  'settings.update.ready': 'Version {version} liegt bereit',
+  'settings.update.readyHint': 'Sie wird beim nächsten Beenden von selbst eingespielt. Du kannst auch jetzt neu starten.',
+  'settings.update.restart': 'Jetzt neu starten',
+  'settings.update.busy': { one: '{count} Agent arbeitet gerade — der Neustart wartet, bis er fertig ist.', other: '{count} Agenten arbeiten gerade — der Neustart wartet, bis sie fertig sind.' },
+  'settings.update.failed': 'Die Suche ist fehlgeschlagen: {error}',
+  'settings.update.unsupported': 'Aktualisierungen gibt es nur in der installierten App.',
+  'topBar.updateReady': 'Update bereit',
+  'topBar.updateReadyTitle': 'Version {version} liegt bereit — in den Einstellungen neu starten',
   // <<SECTIONS>>
 } satisfies Record<string, Message>
 

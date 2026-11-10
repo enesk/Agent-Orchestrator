@@ -17,6 +17,7 @@ import { runsHandlers } from './runs'
 import { settingsHandlers } from './settings'
 import { skillsHandlers } from './skills'
 import { ticketsHandlers } from './tickets'
+import { updatesHandlers } from './updates'
 
 export function registerIpcHandlers(): void {
   registerDomain('projects', projectsHandlers)
@@ -37,6 +38,7 @@ export function registerIpcHandlers(): void {
   registerDomain('remote', remoteHandlers)
   registerDomain('push', pushHandlers)
   registerDomain('questions', questionsHandlers)
+  registerDomain('updates', updatesHandlers)
 }
 
 export { emitEvent, observeEvents } from './events'

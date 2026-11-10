@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!--
+    Was die gehärtete Laufzeit (hardened runtime) der App zurückgeben muss, damit sie
+    überhaupt startet. Kein App-Sandbox-Eintrag: die App ruft die Claude-CLI mit `cwd` =
+    Projektpfad auf und muss dort lesen und schreiben können.
+  -->
+
+  <!-- V8 übersetzt JavaScript zur Laufzeit in Maschinencode. -->
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+
+  <!-- Dasselbe, für die Teile von V8, die noch ohne MAP_JIT arbeiten. -->
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+  <true/>
+
+  <!-- Die Claude-CLI wird mit gesetztem PATH und NODE_*-Umgebung gestartet. -->
+  <key>com.apple.security.cs.allow-dyld-environment-variables</key>
+  <true/>
+
+  <!--
+    Die Kindprozesse (Node, die Claude-CLI, `better-sqlite3`) sind nicht mit demselben
+    Team-Zertifikat unterschrieben wie die App.
+  -->
+  <key>com.apple.security.cs.disable-library-validation</key>
+  <true/>
+</dict>
+</plist>

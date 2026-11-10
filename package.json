@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:security": "tsx --test src/main/app/attachment-path.test.ts src/main/mcp/auth.test.ts src/main/skills/skillPackage.test.ts src/main/remote/remote.test.ts src/main/push/push.test.ts src/shared/ticketImport.test.ts",
     "dist:mac": "electron-vite build && electron-builder --mac",
+    "release:mac": "electron-vite build && electron-builder --mac --publish always",
     "postinstall": "electron-rebuild -f -w better-sqlite3",
     "contract:types": "tsx scripts/contract-types.mts"
   },
@@ -19,6 +20,7 @@
     "@modelcontextprotocol/sdk": "^1.30.0",
     "better-sqlite3": "^13.0.3",
     "electron-store": "^8.2.0",
+    "electron-updater": "^6.8.11",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-markdown": "^10.1.0",

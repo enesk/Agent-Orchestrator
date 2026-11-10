@@ -5,6 +5,7 @@ import { getMainWindow } from '../app/window'
 import { refreshClaudeStatus } from '../claude'
 import { applySettings as applyPushSettings } from '../push'
 import { applySettings as applyRemoteSettings } from '../remote'
+import { applyLoginItem } from '../updater'
 import type { DomainHandlers } from './registry'
 
 export const settingsHandlers: DomainHandlers<'settings'> = {
@@ -33,6 +34,9 @@ export const settingsHandlers: DomainHandlers<'settings'> = {
     ) {
       void applyPushSettings()
     }
+
+    // Der Autostart-Eintrag ist Sache des Systems und wird sofort nachgezogen.
+    if (settings.openAtLogin !== previous.openAtLogin) applyLoginItem(settings.openAtLogin)
 
     return settings
   },

@@ -16,6 +16,7 @@ import { useClaudeStore } from './store/claudeStore'
 import { useProjectStore } from './store/projectStore'
 import { useQuestionStore } from './store/questionStore'
 import { useRunStore } from './store/runStore'
+import { useUpdateStore } from './store/updateStore'
 import { useUiStore, type Section } from './store/uiStore'
 
 const VIEWS: Record<Section, () => ReactNode> = {
@@ -42,6 +43,8 @@ export function App() {
   const subscribeQuestions = useQuestionStore((state) => state.subscribe)
   const loadRuns = useRunStore((state) => state.load)
   const subscribeRuns = useRunStore((state) => state.subscribe)
+  const loadUpdate = useUpdateStore((state) => state.load)
+  const subscribeUpdate = useUpdateStore((state) => state.subscribe)
 
   useEffect(() => {
     void loadProjects()
@@ -56,11 +59,16 @@ export function App() {
     // nicht erst nachladen, was in der Zwischenzeit gelaufen ist.
     const offRuns = subscribeRuns()
     void loadRuns()
+    // Der Hinweis auf eine bereitliegende Version gehört in die Kopfzeile, also muss der
+    // Stand ab dem Start bekannt sein — gesucht wird im Main-Prozess, nicht hier.
+    const offUpdate = subscribeUpdate()
+    void loadUpdate()
     return () => {
       offStatus()
       offActivity()
       offQuestions()
       offRuns()
+      offUpdate()
     }
   }, [
     loadProjects,
@@ -71,6 +79,8 @@ export function App() {
     subscribeQuestions,
     loadRuns,
     subscribeRuns,
+    loadUpdate,
+    subscribeUpdate,
   ])
 
   useEffect(() => {

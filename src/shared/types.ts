@@ -298,6 +298,11 @@ export interface AppSettings {
   /** `auto` nimmt die Umgebung, die das Gerät bei der Anmeldung genannt hat. */
   pushEnvironment: PushEnvironmentChoice
   pushTriggers: PushTriggers
+  /**
+   * Start bei der Anmeldung. Standardmäßig aus und nur in der gepackten App wirksam —
+   * im Entwicklungsbetrieb zeigte der Eintrag auf die Electron-Hülle.
+   */
+  openAtLogin: boolean
 }
 
 /** APNs kennt zwei getrennte Welten mit getrennten Gerätetoken. */
@@ -375,6 +380,37 @@ export interface RemoteStatus {
   staticRoot: string
   contractVersion: string
   error: string | null
+}
+
+/**
+ * Wo die Aktualisierung steht. `unsupported` heißt: die App läuft nicht gepackt, es gibt also
+ * gar keinen Release-Kanal. `ready` heißt: die neue Version liegt fertig auf der Platte und
+ * wird beim nächsten Beenden eingespielt — erzwungen wird dieses Beenden nie.
+ */
+export type UpdateState =
+  | 'unsupported'
+  | 'idle'
+  | 'checking'
+  | 'downloading'
+  | 'ready'
+  | 'error'
+
+/** Laufzeitzustand der Aktualisierung, nicht gespeichert. */
+export interface UpdateStatus {
+  supported: boolean
+  state: UpdateState
+  currentVersion: string
+  /** Version, die bereitliegt oder geladen wird; `null`, solange es keine gibt. */
+  availableVersion: string | null
+  /** Fortschritt in Prozent, nur während `downloading`. */
+  downloadPercent: number | null
+  lastCheckedAt: string | null
+  error: string | null
+  /**
+   * Wie viele Läufe und Vorhaben gerade arbeiten. Solange das über null steht, wird zum
+   * Neustart nicht gedrängt — und der Knopf bleibt gesperrt.
+   */
+  busyCount: number
 }
 
 export interface AppInfo {

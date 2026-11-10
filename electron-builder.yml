@@ -9,9 +9,44 @@ files:
 extraResources:
   - from: assets
     to: assets
+    filter:
+      # Die Entitlements gehören zum Bauen, nicht in die fertige App.
+      - '!entitlements.mac.plist'
 asarUnpack:
   - '**/*.node'
+
+# Die fertigen DMGs liegen in einem eigenen, öffentlichen Repo — der Quellcode bleibt privat.
+# `electron-updater` liest dieselbe Angabe aus der mitgebauten `app-update.yml`.
+publish:
+  provider: github
+  owner: enesk
+  repo: Agent-Orchestrator-releases
+  # Entwurf: hochgeladen wird von selbst, veröffentlicht wird von Hand. Solange der Entwurf
+  # steht, sieht ihn keine installierte App — siehe docs/RELEASE.md, Schritt 4c.
+  releaseType: draft
+
 mac:
-  target: dmg
+  # Nur Apple Silicon: ein Universal-Build wäre doppelt so groß und doppelt so langsam
+  # gebaut, ohne dass ihn jemand braucht.
+  target:
+    - target: dmg
+      arch:
+        - arm64
   category: public.app-category.developer-tools
   icon: assets/icon.png
+  # Pflicht für die Notarisierung.
+  hardenedRuntime: true
+  entitlements: assets/entitlements.mac.plist
+  entitlementsInherit: assets/entitlements.mac.plist
+  # Die Gatekeeper-Prüfung beim Bauen scheitert, solange nicht notarisiert ist — geprüft
+  # wird nach dem Bauen von Hand, siehe docs/RELEASE.md.
+  gatekeeperAssess: false
+  # Kein `identity`-Eintrag: `type` ist „distribution", und damit sucht electron-builder von
+  # sich aus nach „Developer ID Application" — das Entwicklungszertifikat kommt so nie zum
+  # Zug. Festnageln lässt sich die Wahl bei Bedarf über CSC_NAME, siehe docs/RELEASE.md.
+  # Nimmt APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD und APPLE_TEAM_ID aus der Umgebung. Fehlen
+  # sie oder ist nicht unterschrieben, überspringt electron-builder diesen Schritt.
+  notarize: true
+
+dmg:
+  artifactName: ${productName}-${version}-${arch}.${ext}

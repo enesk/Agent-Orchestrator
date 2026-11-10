@@ -12,6 +12,7 @@ import { releaseAll, start as startMcpServer, stop as stopMcpServer } from '../m
 import { applySettings as applyPushSettings, stop as stopPush } from '../push'
 import { initQuestions, stopQuestions } from '../questions'
 import { applySettings as applyRemoteSettings, stop as stopRemote } from '../remote'
+import { applyLoginItem, initUpdater, stopUpdater } from '../updater'
 import { describeError, logger } from '../Logger'
 import { registerAttachmentProtocol, registerAttachmentSchemePrivileges } from './attachments'
 import { getSettings } from './settings'
@@ -104,6 +105,14 @@ async function bootstrap(): Promise<void> {
   // Dasselbe für den APNs-Versand: ausgeschaltet hängt kein Zuhörer am Ereignisstrom.
   void applyPushSettings()
 
+  // Der Autostart-Eintrag wird bei jedem Start mit der Einstellung abgeglichen — sonst
+  // bliebe ein in den Systemeinstellungen entfernter Eintrag für immer weg.
+  applyLoginItem()
+
+  // Sucht und lädt im Hintergrund. Eingespielt wird erst beim nächsten Beenden, das Enes
+  // selbst auslöst: ein laufender Agent darf von einer Aktualisierung nichts merken.
+  initUpdater()
+
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createMainWindow()
     else getMainWindow()?.show()
@@ -115,6 +124,7 @@ app.on('before-quit', () => {
   shutdownGoals()
   stopQuestions()
   stopRunMonitor()
+  stopUpdater()
   releaseAll()
   void stopMcpServer()
   void stopRemote()

@@ -45,6 +45,10 @@ export const UNSUPPORTED_METHODS: readonly string[] = [
   'push.setCredentials',
   'push.clearCredentials',
   'push.pickKeyFile',
+  // Nachgetragen am 10.11.2026 mit der Auslieferung: ein Neustart der App vom Telefon aus
+  // würde genau das anrichten, was die Aktualisierung vermeiden soll. Suchen und Status
+  // lesen bleiben erlaubt.
+  'updates.restart',
 ]
 
 const unsupportedLookup = new Set(UNSUPPORTED_METHODS)

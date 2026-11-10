@@ -330,6 +330,27 @@ export const appSettingsSchema = z.object({
   pushEnabled: z.boolean(),
   pushEnvironment: pushEnvironmentChoiceSchema,
   pushTriggers: pushTriggersSchema,
+  openAtLogin: z.boolean(),
+})
+
+export const updateStateSchema = z.enum([
+  'unsupported',
+  'idle',
+  'checking',
+  'downloading',
+  'ready',
+  'error',
+])
+
+export const updateStatusSchema = z.object({
+  supported: z.boolean(),
+  state: updateStateSchema,
+  currentVersion: z.string(),
+  availableVersion: z.string().nullable(),
+  downloadPercent: z.number().nullable(),
+  lastCheckedAt: z.string().nullable(),
+  error: z.string().nullable(),
+  busyCount: z.number().int(),
 })
 
 export const remoteStatusSchema = z.object({
@@ -966,6 +987,18 @@ export const ipcContract = {
     /** Zeigt die Datenbankdatei selbst markiert im Dateimanager. */
     showDatabaseFile: { request: z.void(), response: okSchema },
   },
+  /**
+   * Aktualisierung. Gesucht und geladen wird von selbst; der Neustart bleibt eine Handlung
+   * des Nutzers — `restart` lehnt ab, solange Läufe oder Vorhaben arbeiten.
+   */
+  updates: {
+    status: { request: z.void(), response: updateStatusSchema },
+    check: { request: z.void(), response: updateStatusSchema },
+    restart: {
+      request: z.void(),
+      response: z.object({ ok: z.boolean(), busyCount: z.number().int() }),
+    },
+  },
   attachments: {
     /**
      * Öffnet einen Anhang im Standardprogramm des Systems. Der Renderer nennt nur die ID —
@@ -1133,6 +1166,11 @@ export const ipcEvents = {
   'run.waiting': activeRunSchema,
   /** Lauf beendet — die Zeile verschwindet aus der Übersicht. */
   'run.finished': runFinishedSchema,
+  /**
+   * Die Aktualisierung hat sich bewegt: gesucht, gefunden, geladen oder bereit. Niemals ein
+   * Aufruf zum Neustart — die Oberfläche zeigt den Stand nur an.
+   */
+  'update.changed': updateStatusSchema,
   'claude.status': claudeStatusSchema,
   'log.entry': logEntrySchema,
   /** Brücke an oder aus, Gerät gekommen oder gegangen. */

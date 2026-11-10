@@ -46,6 +46,8 @@ const DEFAULTS: AppSettings = {
   pushEnabled: false,
   pushEnvironment: 'auto',
   pushTriggers: DEFAULT_PUSH_TRIGGERS,
+  // Aus: eine App, die sich ungefragt in den Autostart schreibt, ist eine Zumutung.
+  openAtLogin: false,
 }
 
 // `language` steht bewusst nicht in den Store-Defaults: sonst läge dort ab dem ersten Start
@@ -85,6 +87,7 @@ export function getSettings(): AppSettings {
     pushEnvironment: pushEnvironment(store.get('pushEnvironment')),
     // Ein alter Stand kennt neu hinzugekommene Anlässe nicht; der Standard füllt sie auf.
     pushTriggers: { ...DEFAULT_PUSH_TRIGGERS, ...(store.get('pushTriggers') ?? {}) },
+    openAtLogin: store.get('openAtLogin') ?? DEFAULTS.openAtLogin,
   }
 }
 

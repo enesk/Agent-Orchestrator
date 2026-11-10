@@ -13,6 +13,7 @@ import type {
 import { useFormat, useT } from '../../i18n'
 import { useClaudeStore } from '../../store/claudeStore'
 import { useSettingsStore } from '../../store/settingsStore'
+import { useUpdateStore } from '../../store/updateStore'
 import {
   Badge,
   Button,
@@ -86,6 +87,12 @@ export function SettingsView() {
             checked={settings.agentsMayWriteTests}
             onChange={(checked) => void save({ agentsMayWriteTests: checked })}
           />
+          <Switch
+            label={t('settings.openAtLogin')}
+            hint={t('settings.openAtLoginHint')}
+            checked={settings.openAtLogin}
+            onChange={(checked) => void save({ openAtLogin: checked })}
+          />
         </div>
       </Panel>
 
@@ -102,6 +109,8 @@ export function SettingsView() {
         triggers={settings.pushTriggers}
         onSave={(patch) => void save(patch)}
       />
+
+      <UpdateSection />
 
       <AboutSection />
     </div>
@@ -657,6 +666,105 @@ function PushSection({ enabled, environment, triggers, onSave }: PushSectionProp
 /** Ein 64-stelliges Hex-Token hilft niemandem — Anfang und Ende genügen zum Wiedererkennen. */
 function shortDeviceToken(token: string): string {
   return token.length <= 12 ? token : `${token.slice(0, 8)}…${token.slice(-4)}`
+}
+
+// ---------------------------------------------------------------------------
+
+/**
+ * Aktualisierung: installierte Version, Suche auf Knopfdruck und der Neustart.
+ *
+ * Der eine Punkt, um den sich hier alles dreht: der Knopf ist gesperrt, solange Agenten
+ * arbeiten. Eine fertig geladene Version wartet dann einfach — eingespielt wird sie beim
+ * nächsten Beenden, und dieses Beenden löst niemand außer Enes aus.
+ */
+function UpdateSection() {
+  const t = useT()
+  const format = useFormat()
+  const status = useUpdateStore((state) => state.status)
+  const checking = useUpdateStore((state) => state.checking)
+  const error = useUpdateStore((state) => state.error)
+  const load = useUpdateStore((state) => state.load)
+  const check = useUpdateStore((state) => state.check)
+  const restart = useUpdateStore((state) => state.restart)
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const busy = status !== null && status.busyCount > 0
+  const ready = status?.state === 'ready'
+
+  return (
+    <Panel title={t('settings.update')}>
+      <div className="flex flex-col gap-3">
+        <p className="text-xs text-ink-muted">{t('settings.update.intro')}</p>
+
+        <dl className="flex flex-col gap-2 text-xs">
+          <Row label={t('settings.update.current')} value={status?.currentVersion ?? '—'} />
+        </dl>
+
+        {status && !status.supported && (
+          <p className="text-xs text-ink-faint">{t('settings.update.unsupported')}</p>
+        )}
+
+        {status?.state === 'downloading' && (
+          <p className="text-xs text-ink-muted">
+            {t('settings.update.downloading', {
+              version: status.availableVersion ?? '',
+              percent: status.downloadPercent ?? 0,
+            })}
+          </p>
+        )}
+
+        {ready && (
+          <div className="flex flex-col gap-2 rounded-md border border-line bg-raised px-3 py-2">
+            <div className="flex items-center gap-2">
+              <Badge tone="success">
+                {t('settings.update.ready', { version: status.availableVersion ?? '' })}
+              </Badge>
+            </div>
+            <p className="text-xs text-ink-muted">{t('settings.update.readyHint')}</p>
+            {busy && (
+              <p className="text-xs text-warning">
+                {t('settings.update.busy', { count: status.busyCount })}
+              </p>
+            )}
+            <div>
+              <Button variant="primary" disabled={busy} onClick={() => void restart()}>
+                {t('settings.update.restart')}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {status?.state === 'error' && status.error && (
+          <p className="text-xs text-danger">
+            {t('settings.update.failed', { error: status.error })}
+          </p>
+        )}
+        {error && <p className="text-xs text-danger">{error}</p>}
+
+        <div className="flex items-center gap-3">
+          <Button
+            loading={checking || status?.state === 'checking'}
+            disabled={status !== null && !status.supported}
+            onClick={() => void check()}
+          >
+            {t('settings.update.check')}
+          </Button>
+          {status?.supported && status.state === 'idle' && (
+            <span className="text-xs text-ink-muted">{t('settings.update.upToDate')}</span>
+          )}
+        </div>
+
+        <p className="text-[11px] text-ink-faint">
+          {status?.lastCheckedAt
+            ? t('settings.update.lastChecked', { when: format.dateTime(status.lastCheckedAt) })
+            : t('settings.update.never')}
+        </p>
+      </div>
+    </Panel>
+  )
 }
 
 // ---------------------------------------------------------------------------

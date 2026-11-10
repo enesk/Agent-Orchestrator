@@ -4,6 +4,7 @@ import { SECTION_LABEL_KEYS, useUiStore } from '../store/uiStore'
 import { IconButton } from '../ui'
 import { TerminalIcon } from '../ui/icons'
 import { ClaudeStatusChip } from './ClaudeStatusChip'
+import { UpdateChip } from './UpdateChip'
 
 export function TopBar() {
   const t = useT()
@@ -22,6 +23,7 @@ export function TopBar() {
       </div>
 
       <div className="no-drag flex items-center gap-2">
+        <UpdateChip />
         <ClaudeStatusChip />
         <IconButton
           label={logBarOpen ? t('topBar.closeLog') : t('topBar.openLog')}
