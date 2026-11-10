@@ -16,34 +16,47 @@ Version von selbst.
 
 Im Schlüsselbund liegt bisher nur **„Apple Development: Enes Kul"**. Damit kann man die App
 auf dem eigenen Rechner starten, aber **nicht** verteilen und **nicht** notarisieren. Dafür
-braucht es ein **„Developer ID Application"**-Zertifikat. Das musst du einmal selbst
-anlegen — es kostet nichts, du brauchst nur die bezahlte Apple-Developer-Mitgliedschaft.
+braucht es ein **„Developer ID Application"**-Zertifikat. Es kostet nichts extra, setzt aber
+die bezahlte Mitgliedschaft im Apple Developer Program voraus.
 
-Der bequeme Weg geht über Xcode:
+> **Nimm das Portal, nicht Xcode.** Xcodes Dialog *Manage Certificates* bricht bei diesem
+> Kontotyp mit „Communication with Apple failed — This operation can only be performed by
+> the Account Holder" ab, obwohl das Konto in Ordnung ist. Am 10.11.2026 geprüft. Der
+> Portal-Weg unten funktioniert und liefert dasselbe Ergebnis.
 
-1. Xcode öffnen → Menü **Xcode → Settings…** → Reiter **Accounts**.
-2. Links deinen Apple-Account auswählen. Unten rechts **Manage Certificates…** klicken.
-3. Unten links auf **+** → **Developer ID Application** wählen.
-4. Xcode erzeugt das Zertifikat, lädt es herunter und legt es samt privatem Schlüssel in
-   deinen Schlüsselbund. Fertig.
+### 1a — Zertifikatsanforderung erzeugen
 
-Falls Xcode nicht installiert ist, geht es auch im Browser:
+Das muss auf dem Rechner passieren, auf dem später signiert wird: dabei entsteht der private
+Schlüssel, und der verlässt diesen Mac nie.
 
-1. Im Schlüsselbundverwaltung (Keychain Access) eine Zertifikatsanforderung erzeugen:
-   Menü **Schlüsselbundverwaltung → Zertifikatsassistent → Zertifikat von einer
+1. **Schlüsselbundverwaltung** öffnen.
+2. Menü **Schlüsselbundverwaltung → Zertifikatsassistent → Zertifikat von einer
    Zertifizierungsinstanz anfordern…**
-   - **E-Mail-Adresse:** deine Apple-ID
+3. Ausfüllen:
+   - **E-Mail-Adresse des Benutzers:** deine Apple-ID
    - **Allgemeiner Name:** `Enes Kul`
-   - **Anforderung:** *Auf der Festplatte speichern* ankreuzen, Schlüsselpaar selbst angeben
-   - Schlüsselgröße **2048 Bit**, Algorithmus **RSA**
-   - Ergebnis ist eine Datei `CertificateSigningRequest.certSigningRequest`.
-2. Auf <https://developer.apple.com/account/resources/certificates/list> anmelden →
-   **+** → **Developer ID Application** → **Profile Type: G2 Sub-CA** →
-   die `.certSigningRequest` hochladen → **Continue** → **Download**.
-3. Die heruntergeladene `.cer`-Datei doppelklicken. Sie landet im Schlüsselbund und findet
-   dort den privaten Schlüssel von Schritt 1.
+   - **E-Mail-Adresse der CA:** leer lassen
+   - **Anforderung:** *Auf der Festplatte sichern* — **nicht** *Per E-Mail an die CA senden*
+   - *Schlüsselpaar-Informationen angeben* ankreuzen
+4. **Fortfahren** → Speicherort wählen.
+5. **Schlüsselgröße 2048 Bit**, **Algorithmus RSA** → **Fortfahren**.
 
-**Danach prüfen**, dass das Zertifikat wirklich da ist:
+Ergebnis: eine Datei `CertificateSigningRequest.certSigningRequest`.
+
+### 1b — Im Portal einreichen
+
+1. <https://developer.apple.com/account/resources/certificates/add>
+2. Unter **Software** → **Developer ID Application** → **Continue**.
+3. **Profile Type:** **G2 Sub-CA (Xcode 11.4.1 or later)**.
+4. Die `.certSigningRequest` hochladen → **Continue** → **Download**.
+
+### 1c — Einspielen
+
+Die heruntergeladene `.cer`-Datei **doppelklicken**. Sie landet im Schlüsselbund und findet
+dort den privaten Schlüssel aus 1a. Fragt ein Dialog nach dem Schlüsselbund: **Anmeldung**,
+nicht „System".
+
+### 1d — Prüfen
 
 ```bash
 security find-identity -v -p codesigning
@@ -52,13 +65,32 @@ security find-identity -v -p codesigning
 In der Liste muss eine Zeile wie diese stehen:
 
 ```
-1) ABCDEF1234567890ABCDEF1234567890ABCDEF12 "Developer ID Application: Enes Kul (2494AUQ9YE)"
+2) ABCDEF1234567890ABCDEF1234567890ABCDEF12 "Developer ID Application: Enes Kul (2494AUQ9YE)"
 ```
 
-Taucht nur „Apple Development: …" auf, hat Schritt 1 nicht funktioniert — ohne dieses
-Zertifikat ist der Rest sinnlos.
+Die Klammer ist hier die **Team-ID** — bei „Developer ID"-Zertifikaten steht sie dort. (Bei
+„Apple Development" nicht: dort ist die Klammer eine Kennung des Zertifikats, und die Team-ID
+steckt im `OU`-Feld. Nicht verwechseln.) Taucht nur „Apple Development: …" auf, hat Schritt 1
+nicht funktioniert — ohne dieses Zertifikat ist der Rest sinnlos.
 
-> Die Zeichenfolge in Klammern ist deine **Team-ID**: `2494AUQ9YE`.
+### 1e — Den privaten Schlüssel sichern
+
+Nicht aufschieben. Apple kann dir das Zertifikat jederzeit neu ausstellen, den privaten
+Schlüssel nie. Ohne ihn lässt sich keine Aktualisierung mehr unterschreiben, die zu den schon
+ausgelieferten Versionen passt.
+
+Schlüsselbundverwaltung → links **Anmeldung**, oben **Meine Zertifikate** → Eintrag
+„Developer ID Application: Enes Kul" → Rechtsklick → **Exportieren…** → Format **Personal
+Information Exchange (.p12)** → Passwort setzen → an einen Ort legen, der ein
+Festplattenversagen überlebt.
+
+Wichtig ist der Eintrag unter **Meine Zertifikate**, nicht der unter „Zertifikate": nur
+dieser enthält den privaten Schlüssel. Erkennbar daran, dass er sich aufklappen lässt und
+darunter ein Schlüssel hängt.
+
+> Erzeug das Zertifikat **einmal**. Apple begrenzt die Zahl gültiger Developer IDs pro Konto;
+> jeder Fehlversuch verbraucht einen Platz. Überflüssige lassen sich im Portal zurückziehen —
+> aber nie eines, mit dem schon etwas veröffentlicht wurde.
 
 ---
 
@@ -226,6 +258,11 @@ spctl --assess --type open --context context:primary-signature --verbose=4 \
 **„skipped macOS application code signing reason=cannot find valid … identity"**
 Das „Developer ID Application"-Zertifikat fehlt oder liegt in einem anderen Schlüsselbund.
 Schritt 1 wiederholen und mit `security find-identity -v -p codesigning` prüfen.
+
+**Xcode: „Communication with Apple failed — This operation can only be performed by the
+Account Holder"** im Dialog *Manage Certificates*. Keine Aussage über dein Konto: Xcodes
+Dialog kommt bei diesem Kontotyp mit Developer-ID-Zertifikaten nicht zurecht. Nimm das
+Portal, Schritt 1a bis 1c. Dort wird dieselbe Sorte Zertifikat problemlos ausgestellt.
 
 **„Notarization failed"** — Apple nennt den Grund. Den vollen Bericht holen:
 
