@@ -230,7 +230,18 @@ npm version patch --no-git-tag-version   # 2.0.0 → 2.0.1
 (`minor` für neue Funktionen, `major` für Brüche. `--no-git-tag-version` lässt Git in Ruhe;
 committen kannst du danach wie immer.)
 
-**4b. Bauen, unterschreiben, notarisieren, hochladen — ein Befehl:**
+**4b. Den Release-Entwurf vorher anlegen.** Klingt überflüssig, ist es nicht:
+electron-builder lädt DMG und Blockmap **parallel** hoch. Existiert der Release noch nicht,
+stellen beide Vorgänge gleichzeitig fest „gibt es nicht" und legen je einen an — das Ergebnis
+sind zwei Entwürfe mit demselben Tag und den Dateien darauf verteilt. Am 10.11.2026 bei
+v2.0.0 passiert. Ein vorab angelegter Entwurf nimmt dem Wettlauf die Grundlage:
+
+```bash
+gh release create v2.0.1 --repo enesk/Agent-Orchestrator-releases \
+  --draft --title "2.0.1" --notes "Was sich geändert hat."
+```
+
+**4c. Bauen, unterschreiben, notarisieren, hochladen — ein Befehl:**
 
 ```bash
 source ~/.orchestrator-release.env
@@ -248,7 +259,17 @@ Was dabei passiert, in dieser Reihenfolge:
 5. Das `.dmg` und die `latest-mac.yml` werden als **Entwurf** eines Releases in
    `enesk/Agent-Orchestrator-releases` hochgeladen.
 
-**4c. Den Release-Entwurf veröffentlichen.** Solange der Entwurf nicht veröffentlicht ist,
+**4d. Nachsehen, dass der Entwurf vollständig ist.** Drei Dateien müssen daran hängen —
+ohne `latest-mac.yml` findet keine installierte App die neue Version:
+
+```bash
+gh api repos/enesk/Agent-Orchestrator-releases/releases \
+  -q '.[] | "id=\(.id) tag=\(.tag_name) draft=\(.draft) assets=\([.assets[].name] | join(\", \"))"'
+```
+
+Erwartet: **genau ein** Eintrag je Version, mit `.dmg`, `.dmg.blockmap` und `latest-mac.yml`.
+
+**4e. Den Release-Entwurf veröffentlichen.** Solange der Entwurf nicht veröffentlicht ist,
 sieht ihn keine installierte App:
 
 ```bash
@@ -333,6 +354,22 @@ xcrun notarytool log <submission-id> --apple-id "$APPLE_ID" --team-id "$APPLE_TE
 
 Der häufigste Grund ist eine fehlende gehärtete Laufzeit an einem mitgelieferten Binary —
 dann steht in `assets/entitlements.mac.plist` etwas nicht, was dort stehen müsste.
+
+**Zwei Entwürfe mit demselben Tag, Dateien darauf verteilt.** Der Wettlauf aus 4b. `gh`
+spricht Releases über den Tag an und erwischt dann den falschen — über die ID geht es:
+
+```bash
+# Fehlende Datei in den richtigen Entwurf nachladen
+gh api --method POST \
+  "https://uploads.github.com/repos/enesk/Agent-Orchestrator-releases/releases/<ID>/assets?name=<DATEINAME>" \
+  -H "Content-Type: application/octet-stream" --input <PFAD>
+
+# Den leeren Entwurf wegräumen
+gh api --method DELETE repos/enesk/Agent-Orchestrator-releases/releases/<ID>
+```
+
+Der Dateiname auf GitHub hat **Bindestriche statt Leerzeichen** (`Orchestrator-Agent-…`), die
+lokale Datei nicht. Er muss zu dem passen, was in `latest-mac.yml` unter `url:` steht.
 
 **Die App findet keine Aktualisierung.** Drei Dinge prüfen:
 1. Ist der Release in `enesk/Agent-Orchestrator-releases` **veröffentlicht** und kein Entwurf?
