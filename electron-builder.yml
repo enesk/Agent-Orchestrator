@@ -35,9 +35,15 @@ publish:
   provider: github
   owner: enesk
   repo: Agent-Orchestrator-releases
-  # Entwurf: hochgeladen wird von selbst, veröffentlicht wird von Hand. Solange der Entwurf
-  # steht, sieht ihn keine installierte App — siehe docs/RELEASE.md, Schritt 4c.
-  releaseType: draft
+  # ACHTUNG: `releaseType` steuert NICHT nur das Veroeffentlichen. electron-builder kopiert den
+  # Wert in die mitgebaute `app-update.yml`, und `electron-updater` sucht damit genau nach
+  # Releases dieser Art. Mit `draft` fragt die installierte App nach Entwuerfen — die sind ohne
+  # Authentifizierung unsichtbar, also findet sie nie etwas und meldet "No published versions on
+  # GitHub", selbst wenn veroeffentlichte Releases bereitstehen. Genau das hat die
+  # Selbstaktualisierung von 2.1.0 bis 2.1.2 blind gemacht. Deshalb `release`: der Updater sucht
+  # nach veroeffentlichten Releases. Hochgeladen und veroeffentlicht wird von Hand in einem
+  # Schritt (`gh release create`, siehe docs/RELEASE.md) — nicht ueber `--publish always`.
+  releaseType: release
 
 mac:
   # Nur Apple Silicon: ein Universal-Build wäre doppelt so groß und doppelt so langsam
