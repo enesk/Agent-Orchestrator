@@ -349,6 +349,9 @@ export const tr: Catalog = {
   'ticketDetail.attachments': 'Ekler',
   'ticketDetail.noAttachments': 'Ek yok',
   'ticketDetail.attachmentsHint': 'Dosyaları buraya sürükleyin, yapıştırın ya da ekleyin.',
+  'ticketDetail.inheritedAttachments': 'Girişimin dosyaları',
+  'ticketDetail.inheritedAttachmentsHint':
+    'Bu dosyalar girişimin epiğine eklidir ve bu bilet için de geçerlidir. Yalnızca orada kaldırılabilirler.',
   'ticketDetail.removeAttachmentTitle': 'Eki kaldır',
   'ticketDetail.removeAttachmentMessage':
     '“{name}” diskten de silinecek. Bu işlem geri alınamaz.',

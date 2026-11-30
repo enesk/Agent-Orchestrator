@@ -412,6 +412,23 @@ export function TicketDetailPanel({ detail, tickets, agents, onClose }: TicketDe
           <p className="mt-1 text-[11px] text-ink-faint">{t('ticketDetail.attachmentsHint')}</p>
         </section>
 
+        {/*
+          Geerbte Dateien: Sie hängen am Epic des Vorhabens und gelten für dieses Ticket mit —
+          genau so stehen sie im Prompt des Agenten. Eigener Abschnitt und kein Entfernen-Knopf:
+          Gelöscht wird eine solche Datei nur dort, wo sie hängt.
+        */}
+        {detail.inheritedAttachments.length > 0 && (
+          <section>
+            <span className="mb-1 block text-xs font-medium text-ink-muted">
+              {t('ticketDetail.inheritedAttachments')}
+            </span>
+            <AttachmentList attachments={detail.inheritedAttachments} />
+            <p className="mt-1 text-[11px] text-ink-faint">
+              {t('ticketDetail.inheritedAttachmentsHint')}
+            </p>
+          </section>
+        )}
+
         <section>
           <div className="mb-1 flex items-center justify-between">
             <span className="text-xs font-medium text-ink-muted">
