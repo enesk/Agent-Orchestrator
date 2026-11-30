@@ -939,5 +939,21 @@ export const en: Catalog = {
   'settings.update.unsupported': 'Updates only exist in the installed app.',
   'topBar.updateReady': 'Update ready',
   'topBar.updateReadyTitle': 'Version {version} is ready — restart in the settings',
+  // Duty choice during ticket import — replaces the file's `assignee` entries.
+  'ticketImport.assign.heading': 'Responsibility',
+  'ticketImport.assign.worker': 'Implementation',
+  'ticketImport.assign.reviewer': 'Acceptance / review',
+  'ticketImport.assign.unassigned': 'Unassigned',
+  'ticketImport.assign.reviewerNone': 'No acceptance',
+  'ticketImport.assign.agentOption': '{name} — {role}',
+  'ticketImport.assign.noAgents': 'This project has no agents — every ticket arrives unassigned.',
+  'ticketImport.assign.noReviewer': 'The project has no agent with a reviewing role (review, project management, planning). Acceptance tickets arrive unassigned.',
+  'ticketImport.assign.replaces': { one: '{count} assignment from the file is replaced by this choice.', other: '{count} assignments from the file are replaced by this choice.' },
+  'ticketImport.assign.replacesNone': 'The file contains no assignments — the choice applies to every ticket.',
+  'ticketImport.assign.planHeading': 'Planned responsibilities',
+  'ticketImport.assign.planHint': 'Detected from “type” and the title — switchable per ticket.',
+  'ticketImport.assign.dutyWork': 'Implementation',
+  'ticketImport.assign.dutyAcceptance': 'Acceptance',
+  'ticketImport.assign.epicRow': 'Epic — without an assignee',
   // <<SECTIONS>>
 }
