@@ -54,7 +54,11 @@ interface TicketState {
   attachFile: (ticketId: string, file: AttachmentUpload) => Promise<void>
   removeAttachment: (ticketId: string, attachmentId: string) => Promise<void>
   setDependencies: (ticketId: string, dependsOn: string[]) => Promise<void>
-  importJson: (projectId: string, json: string) => Promise<TicketImportResult>
+  importJson: (
+    projectId: string,
+    json: string,
+    assignment?: IpcRequest<'tickets', 'importJson'>['assignment'],
+  ) => Promise<TicketImportResult>
   subscribe: () => () => void
 }
 
@@ -227,8 +231,8 @@ export const useTicketStore = create<TicketState>((set, get) => ({
     if (get().selectedId === ticketId) set({ detail })
   },
 
-  importJson: async (projectId, json) => {
-    const result = await window.api.tickets.importJson({ projectId, json })
+  importJson: async (projectId, json, assignment) => {
+    const result = await window.api.tickets.importJson({ projectId, json, assignment })
     await get().load(projectId)
     return {
       created: result.created,

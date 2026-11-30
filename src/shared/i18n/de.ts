@@ -947,6 +947,22 @@ export const de = {
   'settings.update.unsupported': 'Aktualisierungen gibt es nur in der installierten App.',
   'topBar.updateReady': 'Update bereit',
   'topBar.updateReadyTitle': 'Version {version} liegt bereit — in den Einstellungen neu starten',
+  // Zuständigkeitswahl beim Ticket-Import — ersetzt die `assignee`-Angaben der Datei.
+  'ticketImport.assign.heading': 'Zuständigkeit',
+  'ticketImport.assign.worker': 'Umsetzung',
+  'ticketImport.assign.reviewer': 'Abnahme / Prüfung',
+  'ticketImport.assign.unassigned': 'Unzugewiesen',
+  'ticketImport.assign.reviewerNone': 'Keine Abnahme',
+  'ticketImport.assign.agentOption': '{name} — {role}',
+  'ticketImport.assign.noAgents': 'Dieses Projekt hat keine Agenten — alle Tickets kommen unzugewiesen an.',
+  'ticketImport.assign.noReviewer': 'Im Projekt gibt es keinen Agenten mit Prüfrolle (Review, Projektleitung, Planung). Abnahmetickets kommen unzugewiesen an.',
+  'ticketImport.assign.replaces': { one: '{count} Zuweisung aus der Datei wird durch diese Auswahl ersetzt.', other: '{count} Zuweisungen aus der Datei werden durch diese Auswahl ersetzt.' },
+  'ticketImport.assign.replacesNone': 'Die Datei enthält keine Zuweisungen — die Auswahl gilt für alle Tickets.',
+  'ticketImport.assign.planHeading': 'Geplante Zuständigkeiten',
+  'ticketImport.assign.planHint': 'Erkannt aus „type“ und Titel — pro Ticket umschaltbar.',
+  'ticketImport.assign.dutyWork': 'Umsetzung',
+  'ticketImport.assign.dutyAcceptance': 'Abnahme',
+  'ticketImport.assign.epicRow': 'Epic — ohne Zuständigen',
   // <<SECTIONS>>
 } satisfies Record<string, Message>
 

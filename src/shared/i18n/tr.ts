@@ -942,5 +942,21 @@ export const tr: Catalog = {
   'settings.update.unsupported': 'Güncellemeler yalnızca kurulu uygulamada vardır.',
   'topBar.updateReady': 'Güncelleme hazır',
   'topBar.updateReadyTitle': '{version} sürümü hazır — ayarlardan yeniden başlat',
+  // Bilet aktarımında sorumluluk seçimi — dosyadaki `assignee` değerlerini değiştirir.
+  'ticketImport.assign.heading': 'Sorumluluk',
+  'ticketImport.assign.worker': 'Uygulama',
+  'ticketImport.assign.reviewer': 'Kabul / inceleme',
+  'ticketImport.assign.unassigned': 'Atanmamış',
+  'ticketImport.assign.reviewerNone': 'Kabul yok',
+  'ticketImport.assign.agentOption': '{name} — {role}',
+  'ticketImport.assign.noAgents': 'Bu projede ajan yok — tüm biletler atanmamış olarak gelir.',
+  'ticketImport.assign.noReviewer': 'Projede inceleme rolü (inceleme, proje yönetimi, planlama) olan bir ajan yok. Kabul biletleri atanmamış olarak gelir.',
+  'ticketImport.assign.replaces': { one: 'Dosyadaki {count} atama bu seçimle değiştirilir.', other: 'Dosyadaki {count} atama bu seçimle değiştirilir.' },
+  'ticketImport.assign.replacesNone': 'Dosyada atama yok — seçim tüm biletler için geçerlidir.',
+  'ticketImport.assign.planHeading': 'Planlanan sorumluluklar',
+  'ticketImport.assign.planHint': '“type” ve başlıktan algılandı — bilet başına değiştirilebilir.',
+  'ticketImport.assign.dutyWork': 'Uygulama',
+  'ticketImport.assign.dutyAcceptance': 'Kabul',
+  'ticketImport.assign.epicRow': 'Epik — sorumlusu yok',
   // <<SECTIONS>>
 }

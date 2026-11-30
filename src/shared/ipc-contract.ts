@@ -818,7 +818,22 @@ export const ipcContract = {
       response: ticketDetailSchema,
     },
     importJson: {
-      request: z.object({ projectId: z.string(), json: z.string() }),
+      request: z.object({
+        projectId: z.string(),
+        json: z.string(),
+        /**
+         * Die Auswahl aus dem Importdialog. Ist sie gesetzt, **ersetzt** sie jedes `assignee`
+         * der Datei; fehlt sie, gilt wie bisher die Namensauflösung aus der Datei.
+         */
+        assignment: z
+          .object({
+            workerAgentId: z.string().nullable(),
+            reviewerAgentId: z.string().nullable(),
+            /** `externalId` → Zuständigkeitsart, wo der Nutzer die Erkennung korrigiert hat. */
+            duties: z.record(z.string(), z.enum(['work', 'acceptance'])).optional(),
+          })
+          .optional(),
+      }),
       response: z.object({
         created: z.number(),
         updated: z.number(),

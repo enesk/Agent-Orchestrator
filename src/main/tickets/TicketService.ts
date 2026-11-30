@@ -26,9 +26,11 @@ import {
 import { emitEvent } from '../ipc/events'
 import { scopedLogger } from '../Logger'
 import {
+  assignedAgentFor,
   parseTicketImportFile,
   planTicketImport,
   type GuidelinesDocument,
+  type ImportAssignment,
   type PlannedTicket,
 } from '@shared/ticketImport'
 import type { MessageAttachment, Ticket, TicketComment, TicketDetail } from '@shared/types'
@@ -196,7 +198,11 @@ export interface ImportResult {
  * Upsert über `external_id`: bestehende Tickets werden aktualisiert, behalten dabei aber
  * ihren Status — der gehört dem Fortschritt in der App, nicht der Importdatei.
  */
-export function importJson(projectId: string, json: string): ImportResult {
+export function importJson(
+  projectId: string,
+  json: string,
+  assignment?: ImportAssignment,
+): ImportResult {
   const file = parseTicketImportFile(json)
   const externalIds = collectExternalIds(file.tickets.map((entry) => entry.id), file.epic?.id)
   const existing = new Map<string, Ticket>()
@@ -210,6 +216,9 @@ export function importJson(projectId: string, json: string): ImportResult {
     sortOrderOffset: listTickets({ projectId }).length,
   })
   const warnings = [...plan.warnings]
+  // Mit Auswahl aus dem Dialog ist die Namensauflösung gegenstandslos — und mit ihr die
+  // Warnung über Namen, die zu keinem Agenten passen: ersetzt wird ohnehin alles.
+  const chosen = assignment ? sanitizeAssignment(assignment) : null
   const assignees = buildAssigneeIndex()
 
   interface ImportOutcome {
@@ -229,7 +238,9 @@ export function importJson(projectId: string, json: string): ImportResult {
 
     // Erste Runde ohne Epic-Verweise — die Ziele existieren teils erst danach.
     for (const planned of plan.tickets) {
-      const assignedAgentId = resolveAssignee(planned, assignees, warnings)
+      const assignedAgentId = chosen
+        ? assignedAgentFor(planned, chosen)
+        : resolveAssignee(planned, assignees, warnings)
       const known = existing.get(planned.externalId)
       if (known) {
         const ticket = updateTicket(known.id, {
@@ -238,7 +249,8 @@ export function importJson(projectId: string, json: string): ImportResult {
           category: planned.category,
           sortOrder: planned.sortOrder,
           guidelinesDocumentId: guidelines?.documentId ?? null,
-          ...(assignedAgentId ? { assignedAgentId } : {}),
+          // Die Auswahl ersetzt auch bei einem zweiten Lauf, notfalls auf „unzugewiesen".
+          ...(chosen || assignedAgentId ? { assignedAgentId } : {}),
         })
         byExternalId.set(planned.externalId, ticket)
         updated += 1
@@ -329,6 +341,20 @@ function upsertGuidelines(
 function collectExternalIds(ids: string[], epicId: string | undefined): string[] {
   const all = epicId ? [epicId, ...ids] : ids
   return [...new Set(all)]
+}
+
+/**
+ * Verwirft Agenten-IDs, die es nicht (mehr) gibt — ein veralteter gemerkter Wert aus dem
+ * Dialog darf keine Zuweisung auf ein Phantom erzeugen.
+ */
+function sanitizeAssignment(assignment: ImportAssignment): ImportAssignment {
+  const known = new Set(listAgents().map((agent) => agent.id))
+  const keep = (id: string | null): string | null => (id && known.has(id) ? id : null)
+  return {
+    workerAgentId: keep(assignment.workerAgentId),
+    reviewerAgentId: keep(assignment.reviewerAgentId),
+    ...(assignment.duties ? { duties: assignment.duties } : {}),
+  }
 }
 
 /** Erlaubt in `assignee` sowohl `@kuerzel` als auch den Klarnamen eines Agenten. */

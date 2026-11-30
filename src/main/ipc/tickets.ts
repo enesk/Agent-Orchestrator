@@ -20,5 +20,6 @@ export const ticketsHandlers: DomainHandlers<'tickets'> = {
     return { ok: true }
   },
   setDependencies: ({ ticketId, dependsOn }) => tickets.setDependencies(ticketId, dependsOn),
-  importJson: ({ projectId, json }) => tickets.importJson(projectId, json),
+  importJson: ({ projectId, json, assignment }) =>
+    tickets.importJson(projectId, json, assignment),
 }

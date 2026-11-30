@@ -289,6 +289,91 @@ export function buildGuidelinesDocument(file: TicketImportFile): GuidelinesDocum
   }
 }
 
+// --- Umsetzung oder Abnahme -------------------------------------------------
+
+/**
+ * Was ein Importticket im Vorhaben sein soll. Zur Laufzeit leitet `ticketDuty()` dasselbe
+ * aus der Rolle des zugewiesenen Agenten ab — beim Import gibt es die Zuweisung aber noch
+ * nicht, also wird sie hier aus der Datei erraten und im Dialog bestätigt.
+ */
+export type ImportTicketDuty = 'work' | 'acceptance'
+
+/** `type`-Werte, die eine Abnahme bezeichnen. Verglichen wird kleingeschrieben und getrimmt. */
+const ACCEPTANCE_TYPES: ReadonlySet<string> = new Set([
+  'acceptance',
+  'abnahme',
+  'review',
+  'code-review',
+  'code_review',
+  'codereview',
+  'qa',
+  'qs',
+  'test',
+  'testing',
+  'verification',
+  'verifikation',
+  'pruefung',
+  'prüfung',
+])
+
+/**
+ * Titel-Erkennung als zweite Stufe: nur ein Wort am **Anfang** des Titels zählt, damit ein
+ * „… nach dem Review" nicht zur Abnahme wird.
+ */
+const ACCEPTANCE_TITLE_PREFIX =
+  /^\s*(abnahme|review|code[- ]?review|qa|qs|pr[üu]fung|pr[üu]fen|verifikation|verifizierung|test(en|ing)?)\b/i
+
+/**
+ * Erkennung in fester Reihenfolge: erst `type`, dann der Titel, sonst Umsetzung. Das Ergebnis
+ * ist ausdrücklich eine Vermutung — der Importdialog zeigt sie und lässt sie korrigieren.
+ */
+export function detectImportDuty(entry: {
+  type?: string | undefined
+  title?: string | undefined
+}): ImportTicketDuty {
+  const type = entry.type?.trim().toLowerCase()
+  if (type && ACCEPTANCE_TYPES.has(type)) return 'acceptance'
+  if (entry.title && ACCEPTANCE_TITLE_PREFIX.test(entry.title)) return 'acceptance'
+  return 'work'
+}
+
+/**
+ * Die Auswahl aus dem Importdialog. Sie **ersetzt** jedes `assignee` der Datei: welcher Agent
+ * umsetzt, welcher abnimmt, und wo der Nutzer die Erkennung korrigiert hat.
+ */
+export interface ImportAssignment {
+  /** Agent für alle Umsetzungstickets. `null` heißt: unzugewiesen. */
+  workerAgentId: string | null
+  /** Agent für alle Abnahmetickets. `null` heißt: unzugewiesen. */
+  reviewerAgentId: string | null
+  /** `externalId` → Zuständigkeitsart; schlägt die Erkennung aus der Datei. */
+  duties?: Record<string, ImportTicketDuty>
+}
+
+/** Die Zuständigkeitsart, die für ein geplantes Ticket wirklich gilt. */
+export function dutyOf(ticket: PlannedTicket, assignment: ImportAssignment): ImportTicketDuty {
+  return assignment.duties?.[ticket.externalId] ?? ticket.duty
+}
+
+/**
+ * Wer dieses Ticket bekommt, wenn die Auswahl gilt. Das Epic bleibt immer unzugewiesen — es
+ * wird seit der Selbstabschluss-Logik nicht mehr bearbeitet.
+ */
+export function assignedAgentFor(
+  ticket: PlannedTicket,
+  assignment: ImportAssignment,
+): string | null {
+  if (ticket.isEpic) return null
+  return dutyOf(ticket, assignment) === 'acceptance'
+    ? assignment.reviewerAgentId
+    : assignment.workerAgentId
+}
+
+/** Wie viele `assignee`-Angaben der Datei die Auswahl überschreibt — für den Hinweis im Dialog. */
+export function replacedAssigneeCount(plan: TicketImportPlan): number {
+  return plan.tickets.filter((ticket) => !!ticket.assignee?.trim()).length
+}
+
 export interface PlannedTicket {
   /** Kennung aus der Importdatei — landet als `externalId` am Ticket. */
   externalId: string
@@ -301,6 +386,13 @@ export interface PlannedTicket {
   epicExternalId: string | null
   /** Rohwert aus der Datei; die Auflösung auf einen Agenten passiert im Service. */
   assignee: string | null
+  /** Das Epic des Sets selbst — es bekommt nie einen Zuständigen. */
+  isEpic: boolean
+  /**
+   * Umsetzung oder Abnahme, erkannt aus `type` bzw. dem Titel. Eine Vermutung, die der
+   * Nutzer im Importdialog je Ticket überschreiben kann.
+   */
+  duty: ImportTicketDuty
   sortOrder: number
   isNew: boolean
   /** Namen der Felder, die zusätzlich unter „Weitere Angaben" in der Beschreibung stehen. */
@@ -389,6 +481,8 @@ export function planTicketImport(
       category: 'epic',
       epicExternalId: null,
       assignee: file.epic.owner ?? null,
+      isEpic: true,
+      duty: 'work',
       sortOrder: offset,
       isNew: !existing.has(file.epic.id),
       extraFieldKeys: extras.map((extra) => extra.key),
@@ -415,6 +509,8 @@ export function planTicketImport(
       category: resolveCategory(entry.type),
       epicExternalId: entry.epic ?? file.epic?.id ?? null,
       assignee: entry.assignee ?? null,
+      isEpic: false,
+      duty: detectImportDuty(entry),
       sortOrder: offset + tickets.length,
       isNew: !existing.has(entry.id),
       extraFieldKeys: extras.map((extra) => extra.key),

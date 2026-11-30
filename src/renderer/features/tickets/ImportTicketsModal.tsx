@@ -1,14 +1,28 @@
-import { useMemo, useState, type ChangeEvent } from 'react'
-import type { Ticket } from '@shared/types'
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
+import type { ProjectAgent, Ticket } from '@shared/types'
 import {
+  dutyOf,
   isSupportedSchemaVersion,
   planTicketImport,
+  replacedAssigneeCount,
   ticketImportFileSchema,
+  type ImportTicketDuty,
+  type PlannedTicket,
 } from '@shared/ticketImport'
 import { useT } from '../../i18n'
 import { toErrorMessage } from '../../store/errorMessage'
+import { useAgentStore } from '../../store/agentStore'
 import { useTicketStore, type TicketImportResult } from '../../store/ticketStore'
-import { Button, Modal, Textarea } from '../../ui'
+import { Button, Modal, Select, Textarea, cn, type SelectOption } from '../../ui'
+import { roleLabelKey } from '../agents/agentHelpers'
+import {
+  defaultChoice,
+  readRememberedChoice,
+  rememberChoice,
+  reviewerCandidates,
+  workerCandidates,
+  type ImportAssignmentChoice,
+} from './importAssignment'
 
 interface Preview {
   created: number
@@ -20,6 +34,10 @@ interface Preview {
   /** Was sich nicht abbilden lässt. Wird ausdrücklich genannt, nicht verschwiegen. */
   unrepresented: string[]
   warnings: string[]
+  /** Die geplanten Tickets selbst — Grundlage der Zuständigkeits-Vorschau. */
+  planned: PlannedTicket[]
+  /** Wie viele `assignee`-Angaben die Auswahl überschreibt. */
+  replaced: number
 }
 
 const EMPTY: Omit<Preview, 'issues'> = {
@@ -29,7 +47,11 @@ const EMPTY: Omit<Preview, 'issues'> = {
   guidelines: null,
   unrepresented: [],
   warnings: [],
+  planned: [],
+  replaced: 0,
 }
+
+const UNASSIGNED = ''
 
 export interface ImportTicketsModalProps {
   open: boolean
@@ -41,12 +63,33 @@ export interface ImportTicketsModalProps {
 export function ImportTicketsModal({ open, projectId, tickets, onClose }: ImportTicketsModalProps) {
   const t = useT()
   const importJson = useTicketStore((state) => state.importJson)
+  const agents = useAgentStore((state) => state.agents)
 
   const [json, setJson] = useState('')
   const [fileName, setFileName] = useState<string | null>(null)
   const [running, setRunning] = useState(false)
   const [result, setResult] = useState<TicketImportResult | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [choice, setChoice] = useState<ImportAssignmentChoice | null>(null)
+  /** Korrekturen des Nutzers an der Erkennung, je `externalId`. */
+  const [duties, setDuties] = useState<Record<string, ImportTicketDuty>>({})
+
+  const workers = useMemo(() => workerCandidates(agents), [agents])
+  const reviewers = useMemo(() => reviewerCandidates(agents), [agents])
+
+  // Beim Öffnen die gemerkte Auswahl laden, sonst aus den Projektagenten vorbelegen.
+  useEffect(() => {
+    if (!open) return
+    setChoice(readRememberedChoice(projectId, agents) ?? defaultChoice(agents))
+  }, [open, projectId, agents])
+
+  const active: ImportAssignmentChoice = choice ?? { workerAgentId: null, reviewerAgentId: null }
+
+  function pick(patch: Partial<ImportAssignmentChoice>): void {
+    const next = { ...active, ...patch }
+    setChoice(next)
+    rememberChoice(projectId, next)
+  }
 
   const knownExternalIds = useMemo(
     () => new Set(tickets.map((ticket) => ticket.externalId).filter((id): id is string => !!id)),
@@ -101,6 +144,8 @@ export function ImportTicketsModal({ open, projectId, tickets, onClose }: Import
         : null,
       unrepresented: plan.unrepresented,
       warnings: plan.warnings,
+      planned: plan.tickets,
+      replaced: replacedAssigneeCount(plan),
     }
   }, [json, knownExternalIds, t])
 
@@ -110,6 +155,7 @@ export function ImportTicketsModal({ open, projectId, tickets, onClose }: Import
     setResult(null)
     setError(null)
     setRunning(false)
+    setDuties({})
   }
 
   async function pickFile(event: ChangeEvent<HTMLInputElement>): Promise<void> {
@@ -119,6 +165,7 @@ export function ImportTicketsModal({ open, projectId, tickets, onClose }: Import
     setFileName(file.name)
     setResult(null)
     setError(null)
+    setDuties({})
     setJson(await file.text())
   }
 
@@ -126,7 +173,13 @@ export function ImportTicketsModal({ open, projectId, tickets, onClose }: Import
     setRunning(true)
     setError(null)
     try {
-      setResult(await importJson(projectId, json))
+      setResult(
+        await importJson(projectId, json, {
+          workerAgentId: active.workerAgentId,
+          reviewerAgentId: active.reviewerAgentId,
+          duties,
+        }),
+      )
     } catch (caught) {
       setError(toErrorMessage(caught))
     } finally {
@@ -135,6 +188,28 @@ export function ImportTicketsModal({ open, projectId, tickets, onClose }: Import
   }
 
   const importable = !!preview && preview.issues.length === 0
+
+  function agentOptions(candidates: readonly ProjectAgent[], noneLabel: string): SelectOption[] {
+    return [
+      { value: UNASSIGNED, label: noneLabel },
+      ...candidates.map((agent) => ({
+        value: agent.id,
+        label: t('ticketImport.assign.agentOption', {
+          name: agent.name,
+          role: t(roleLabelKey(agent.role)),
+        }),
+      })),
+    ]
+  }
+
+  function agentName(agentId: string | null): string {
+    if (!agentId) return t('ticketImport.assign.unassigned')
+    return agents.find((agent) => agent.id === agentId)?.name ?? t('ticketImport.assign.unassigned')
+  }
+
+  function dutyFor(planned: PlannedTicket): ImportTicketDuty {
+    return dutyOf(planned, { ...active, duties })
+  }
 
   return (
     <Modal
@@ -186,7 +261,7 @@ export function ImportTicketsModal({ open, projectId, tickets, onClose }: Import
 
         <Textarea
           label="JSON"
-          rows={12}
+          rows={8}
           value={json}
           className="font-mono text-xs"
           placeholder='{ "meta": { "schema_version": "1.0.0" }, "tickets": [ … ] }'
@@ -194,8 +269,42 @@ export function ImportTicketsModal({ open, projectId, tickets, onClose }: Import
             setJson(event.target.value)
             setResult(null)
             setError(null)
+            setDuties({})
           }}
         />
+
+        {!result && (
+          <div className="space-y-2 rounded-md border border-line bg-raised p-2">
+            <p className="text-xs font-medium text-ink">{t('ticketImport.assign.heading')}</p>
+            <div className="grid grid-cols-2 gap-2">
+              <Select
+                label={t('ticketImport.assign.worker')}
+                value={active.workerAgentId ?? UNASSIGNED}
+                options={agentOptions(workers, t('ticketImport.assign.unassigned'))}
+                onChange={(event) => pick({ workerAgentId: event.target.value || null })}
+              />
+              <Select
+                label={t('ticketImport.assign.reviewer')}
+                value={active.reviewerAgentId ?? UNASSIGNED}
+                options={agentOptions(reviewers, t('ticketImport.assign.reviewerNone'))}
+                onChange={(event) => pick({ reviewerAgentId: event.target.value || null })}
+              />
+            </div>
+            {agents.length === 0 && (
+              <p className="text-[11px] text-warning">{t('ticketImport.assign.noAgents')}</p>
+            )}
+            {agents.length > 0 && reviewers.length === 0 && (
+              <p className="text-[11px] text-warning">{t('ticketImport.assign.noReviewer')}</p>
+            )}
+            {importable && (
+              <p className="text-[11px] text-ink-muted">
+                {preview.replaced > 0
+                  ? t('ticketImport.assign.replaces', { count: preview.replaced })
+                  : t('ticketImport.assign.replacesNone')}
+              </p>
+            )}
+          </div>
+        )}
 
         {preview && preview.issues.length > 0 && (
           <div className="rounded-md border border-danger/40 bg-danger/10 p-2">
@@ -204,6 +313,70 @@ export function ImportTicketsModal({ open, projectId, tickets, onClose }: Import
               {preview.issues.map((issue) => (
                 <li key={issue} className="font-mono text-[11px] text-danger">
                   {issue}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {importable && !result && (
+          <div className="space-y-2 rounded-md border border-line bg-raised p-2">
+            <div>
+              <p className="text-xs font-medium text-ink">
+                {t('ticketImport.assign.planHeading')}
+              </p>
+              <p className="text-[11px] text-ink-faint">{t('ticketImport.assign.planHint')}</p>
+            </div>
+            <ul className="max-h-64 space-y-1 overflow-y-auto">
+              {preview.planned.map((planned) => (
+                <li
+                  key={planned.externalId}
+                  className="flex items-center gap-2 rounded-md border border-line bg-surface px-2 py-1.5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs text-ink">{planned.title}</p>
+                    <p className="truncate font-mono text-[10px] text-ink-faint">
+                      {planned.externalId}
+                    </p>
+                  </div>
+                  {planned.isEpic ? (
+                    <span className="shrink-0 text-[11px] text-ink-faint">
+                      {t('ticketImport.assign.epicRow')}
+                    </span>
+                  ) : (
+                    <>
+                      <span className="w-28 shrink-0 truncate text-right text-[11px] text-ink-muted">
+                        {agentName(
+                          dutyFor(planned) === 'acceptance'
+                            ? active.reviewerAgentId
+                            : active.workerAgentId,
+                        )}
+                      </span>
+                      <div className="flex shrink-0 overflow-hidden rounded-md border border-line">
+                        {(['work', 'acceptance'] as const).map((duty) => (
+                          <button
+                            key={duty}
+                            type="button"
+                            className={cn(
+                              'px-2 py-1 text-[11px] transition-colors',
+                              dutyFor(planned) === duty
+                                ? 'bg-accent-soft text-ink'
+                                : 'text-ink-faint hover:bg-overlay',
+                            )}
+                            onClick={() =>
+                              setDuties((current) => ({ ...current, [planned.externalId]: duty }))
+                            }
+                          >
+                            {t(
+                              duty === 'acceptance'
+                                ? 'ticketImport.assign.dutyAcceptance'
+                                : 'ticketImport.assign.dutyWork',
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>
