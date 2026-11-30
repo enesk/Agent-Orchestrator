@@ -29,7 +29,15 @@ mac:
   # Nur Apple Silicon: ein Universal-Build wäre doppelt so groß und doppelt so langsam
   # gebaut, ohne dass ihn jemand braucht.
   target:
+    # Das DMG ist fuer die Erstinstallation.
     - target: dmg
+      arch:
+        - arm64
+    # Die ZIP ist fuer die Selbstaktualisierung und darf NICHT entfernt werden: macOS
+    # aktualisiert ueber Squirrel.Mac, und das kann ausschliesslich ZIP-Dateien einspielen,
+    # kein DMG. Fehlt die ZIP, verweist die erzeugte latest-mac.yml auf das DMG und
+    # electron-updater bricht die Suche mit "ZIP file not provided" ab.
+    - target: zip
       arch:
         - arm64
   category: public.app-category.developer-tools
