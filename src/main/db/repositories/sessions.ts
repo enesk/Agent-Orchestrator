@@ -25,18 +25,25 @@ function toSession(row: SessionRow): ClaudeSession {
  * Scope-Schlüssel für eine wiederverwendbare CLI-Session. Alles, was den Systemprompt oder
  * das Arbeitsverzeichnis ändert, muss hier einfließen — sonst wird eine Session
  * fälschlich weiterverwendet.
+ *
+ * Die Ticket-ID steht bewusst **nicht** darin. Mit ihr wurde eine Session nur bei einem
+ * weiteren Anlauf desselben Tickets fortgesetzt und jedes neue Ticket begann kalt — gemessen
+ * hatten fast alle Sitzungen genau einen Zug, und jeder Ticketlauf hat Projekt, Entwurf und
+ * Konventionen von null gelesen. Ohne sie setzt eine Kette von Tickets desselben Agenten im
+ * selben Vorhaben dieselbe Sitzung per `--resume` fort.
+ *
+ * Das Vorhaben bleibt im Schlüssel: über Vorhabensgrenzen hinweg darf keine Sitzung
+ * weiterlaufen, sonst schleppt ein Vorhaben die Annahmen des vorherigen mit.
  */
 export function sessionScopeKey(parts: {
   projectId: string
   agentId: string
   goalId?: number | null
-  ticketId?: string | null
 }): string {
   return [
     parts.projectId,
     parts.agentId,
     parts.goalId != null ? `goal:${parts.goalId}` : '',
-    parts.ticketId ? `ticket:${parts.ticketId}` : '',
   ]
     .filter(Boolean)
     .join('|')

@@ -1,3 +1,4 @@
+import { getAgent } from '../db/repositories/agents'
 import { getDocument } from '../db/repositories/documents'
 import { listAttachmentsForTicket } from '../db/repositories/messages'
 import {
@@ -13,12 +14,13 @@ import {
   listTickets,
 } from '../db/repositories/tickets'
 import * as tickets from '../tickets/TicketService'
+import { chainAffinity, ticketDuty, type ChainAffinity } from './chainAffinity'
 import { reportActivity, reportRateLimit, type GoalContext } from './context'
 import { missingWorkerMessage, resolveWorkerCandidates, resolveWorkers } from './defaultAgents'
 import { WORKER_ROLE_NOTE, buildWorkerPrompt, workerChatLine } from './prompts'
 import { clearWaitingForGoal, clearWaiting, markWaiting } from './questionWaiters'
 import { GoalAbortedError, runGoalAgent, sleep, throwIfAborted } from './runAgent'
-import type { AgentQuestion, MessageAttachment, ProjectAgent, Ticket } from '@shared/types'
+import type { AgentQuestion, AgentRole, MessageAttachment, ProjectAgent, Ticket } from '@shared/types'
 import { mainT } from '../app/settings'
 
 /**
@@ -104,6 +106,12 @@ export async function runWorkPhase(ctx: GoalContext): Promise<void> {
   const waiting = new Set<string>()
   /** Wer gefragt hat. Nach der Antwort läuft dasselbe Ticket wieder bei diesem Agenten. */
   const asking: Record<string, string> = {}
+  /**
+   * Was ein Ticket im Vorhaben ist — festgehalten, sobald es in die Arbeitsmenge kommt. Die
+   * Zuweisung verrät das nur bis zum ersten Lauf: danach steht dort der Agent, der es
+   * bearbeitet hat. Ein Neustart findet den Stand im Checkpoint wieder.
+   */
+  const acceptance = new Set<string>(restored.acceptanceTicketIds)
   const requeues: Record<string, number> = { ...restored.requeues }
   const attempts: Record<string, number> = { ...restored.attempts }
   const tried: Record<string, string[]> = { ...restored.triedAgents }
@@ -199,6 +207,9 @@ export async function runWorkPhase(ctx: GoalContext): Promise<void> {
     for (const ticket of listTickets({ projectId, goalId: goal.id })) {
       if (workset.has(ticket.id)) continue
       workset.set(ticket.id, ticket)
+      // Vor dem ersten Lauf: nur jetzt sagt die Zuweisung noch, wer für das Ticket zuständig
+      // sein soll — gleich überschreibt sie der Agent, der es bearbeitet.
+      if (ticketDuty(ticket, roleOf) === 'acceptance') acceptance.add(ticket.id)
 
       if (ticket.status === 'done') done.add(ticket.id)
       // Ein Ticket mit offener Rückfrage läuft nicht einfach wieder los — egal, in welchem
@@ -375,12 +386,47 @@ export async function runWorkPhase(ctx: GoalContext): Promise<void> {
     return candidates().every((agent) => list.includes(agent.id))
   }
 
+  /** Wie viele Läufe dieser Agent gerade hat — 0 heißt frei. */
+  function load(agentId: string): number {
+    return [...active.values()].filter((entry) => entry.agentId === agentId).length
+  }
+
+  function roleOf(agentId: string): AgentRole | null {
+    return getAgent(agentId)?.role ?? null
+  }
+
+  /** Frisch aus der Datenbank: ob eine Vorbedingung erledigt ist, entscheidet die Wahl. */
+  function dependenciesOf(ticketId: string): Ticket[] {
+    return listDependencies(ticketId)
+      .map((id) => getTicket(id) ?? workset.get(id))
+      .filter((entry): entry is Ticket => entry != null)
+  }
+
   /**
-   * Beim ersten Anlauf hat der Zuständige des Tickets Vorrang. Danach bekommt es einen
-   * anderen Agenten als zuletzt — wer schon gescheitert ist, scheitert meist wieder.
+   * Wen die Abhängigkeitskette für dieses Ticket nahelegt — und wen sie sperrt, weil er die
+   * Arbeit gebaut hat, die hier geprüft werden soll.
    */
-  function chooseAgent(ticket: Ticket): ProjectAgent | null {
-    const available = availableAgents()
+  function affinityFor(ticket: Ticket): ChainAffinity {
+    return chainAffinity({
+      ticket,
+      duty: acceptance.has(ticket.id) ? 'acceptance' : ticketDuty(ticket, roleOf),
+      dependencies: dependenciesOf(ticket.id),
+      worksetTickets: [...workset.values()],
+      dependenciesOf,
+      roleOf,
+    })
+  }
+
+  /**
+   * Beim ersten Anlauf hat der Zuständige des Tickets Vorrang, danach der Agent, der die
+   * Vorbedingungen gebaut hat: seine Sitzung ist warm. Bei einem weiteren Anlauf bekommt das
+   * Ticket einen anderen Agenten als zuletzt — wer schon gescheitert ist, scheitert meist wieder.
+   */
+  function chooseAgent(
+    ticket: Ticket,
+    available: readonly ProjectAgent[],
+    preferredAgentId: string | null,
+  ): ProjectAgent | null {
     if (available.length === 0) return null
 
     // Nach einer beantworteten Rückfrage läuft das Ticket wieder bei dem Agenten, der gefragt
@@ -400,14 +446,20 @@ export async function runWorkPhase(ctx: GoalContext): Promise<void> {
       if (assigned) return assigned
     }
 
+    // Die Kettentreue ist eine Bevorzugung, kein Zwang: nur beim ersten Anlauf, nur wenn der
+    // Agent überhaupt in Frage kommt, und nur wenn er frei ist — ein belegter Agent hätte von
+    // seiner warmen Sitzung nichts, weil ein zweiter Lauf im selben Scope kalt startet.
+    if (list.length === 0 && preferredAgentId) {
+      const chained = available.find((agent) => agent.id === preferredAgentId)
+      if (chained && load(chained.id) === 0) return chained
+    }
+
     const last = list[list.length - 1] ?? null
     const untried = available.filter((agent) => !list.includes(agent.id))
     const fresh = untried.length > 0 ? untried : available.filter((agent) => agent.id !== last)
-    const pool = fresh.length > 0 ? fresh : available
+    const pool = fresh.length > 0 ? fresh : [...available]
 
-    const load = (agent: ProjectAgent): number =>
-      [...active.values()].filter((entry) => entry.agentId === agent.id).length
-    return [...pool].sort((a, b) => load(a) - load(b))[0] ?? null
+    return [...pool].sort((a, b) => load(a.id) - load(b.id))[0] ?? null
   }
 
   /**
@@ -476,7 +528,20 @@ export async function runWorkPhase(ctx: GoalContext): Promise<void> {
 
   /** `false` heißt nur: gerade ist kein Agent frei. Das Ticket bleibt unangetastet. */
   function start(ticket: Ticket): boolean {
-    const agent = chooseAgent(ticket)
+    const affinity = affinityFor(ticket)
+    const available = availableAgents()
+    // Eine Abnahme darf niemals an den Agenten gehen, der die geprüfte Arbeit gebaut hat.
+    const allowed = available.filter((entry) => !affinity.excludedAgentIds.includes(entry.id))
+    if (allowed.length === 0 && available.length > 0) {
+      markStuck(
+        ticket,
+        null,
+        'Abnahme — alle freigegebenen Agenten haben die geprüften Tickets selbst gebaut, und niemand prüft seine eigene Arbeit',
+      )
+      return false
+    }
+
+    const agent = chooseAgent(ticket, allowed, affinity.preferredAgentId)
     if (!agent) return false
 
     const attempt = (attempts[ticket.id] ?? 0) + 1
@@ -502,6 +567,19 @@ export async function runWorkPhase(ctx: GoalContext): Promise<void> {
       agentId: agent.id,
       ticketId: current.id,
     })
+    // Sichtbar machen, dass die Kette gehalten hat — sonst sieht man der Übersicht nicht an,
+    // warum dieses Ticket bei diesem Agenten liegt.
+    if (agent.id === affinity.preferredAgentId && affinity.preferredFromTicketNumber !== null) {
+      ctx.log({
+        message: mainT()('main.goalLog.ticketChained', {
+          number: current.number,
+          dependency: affinity.preferredFromTicketNumber,
+        }),
+        phase: 'work',
+        agentId: agent.id,
+        ticketId: current.id,
+      })
+    }
     saveCheckpoint()
     return true
   }
@@ -985,6 +1063,7 @@ export async function runWorkPhase(ctx: GoalContext): Promise<void> {
       triedAgents: tried,
       stuckTicketIds: [...stuck],
       revivedTicketIds: [...revived],
+      acceptanceTicketIds: [...acceptance],
     })
   }
 }

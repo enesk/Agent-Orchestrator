@@ -632,6 +632,7 @@ export const tr: Catalog = {
   'main.goalLog.waitingForAgent': 'Boş ajan bekleniyor — hepsi durdurulmuş',
   'main.goalLog.ticketStarted': '#{number} “{title}” bileti işleniyor',
   'main.goalLog.ticketRetried': '#{number} “{title}” bileti yeniden işleniyor ({attempt}. deneme)',
+  'main.goalLog.ticketChained': '#{number} bileti, #{dependency} ön koşulunu tamamlayan ajana gidiyor — oturumu sıcak devam ediyor',
   'main.goalLog.ticketBlocked': '#{number} bileti engelli',
   'main.goalLog.ticketDone': '#{number} bileti tamam',
   'main.goalLog.epicClosed': '#{number} „{title}" epiği kendi çalışması olmadan tamam olarak işaretlendi — {count} koşulu karşılandı, epiğin kendine ait bir uygulaması yok',

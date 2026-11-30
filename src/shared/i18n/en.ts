@@ -632,6 +632,7 @@ export const en: Catalog = {
   'main.goalLog.waitingForAgent': 'Waiting for a free agent — all are stopped',
   'main.goalLog.ticketStarted': 'Ticket #{number} “{title}” is being worked on',
   'main.goalLog.ticketRetried': 'Ticket #{number} “{title}” is being retried (attempt {attempt})',
+  'main.goalLog.ticketChained': 'Ticket #{number} goes to the agent who completed prerequisite #{dependency} — their session continues warm',
   'main.goalLog.ticketBlocked': 'Ticket #{number} is blocked',
   'main.goalLog.ticketDone': 'Ticket #{number} done',
   'main.goalLog.epicClosed': 'Epic #{number} "{title}" was marked done without a run of its own — its {count} conditions are met, and an epic has no implementation of its own',

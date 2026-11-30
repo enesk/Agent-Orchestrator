@@ -30,6 +30,12 @@ export interface GoalCheckpoint extends JsonObject {
   stuckTicketIds: string[]
   /** Tickets, denen als Vorbedingung anderer schon einmal ein Neuanfang gewährt wurde. */
   revivedTicketIds: string[]
+  /**
+   * Tickets, die eine Abnahme bzw. ein Review sind — erkannt an der Zuständigkeit, bevor der
+   * erste Lauf die Zuweisung überschreibt. Sie dürfen nie an einen Agenten gehen, der die
+   * geprüften Tickets gebaut hat, und das muss einen Neustart überleben.
+   */
+  acceptanceTicketIds: string[]
   /** Wann ein Rate-Limit-Halt frühestens weitergeht, als ISO-Zeitstempel. */
   resumeAt: string | null
 }
@@ -47,6 +53,7 @@ export function emptyCheckpoint(phase: GoalPhase): GoalCheckpoint {
     triedAgents: {},
     stuckTicketIds: [],
     revivedTicketIds: [],
+    acceptanceTicketIds: [],
     resumeAt: null,
   }
 }
@@ -68,6 +75,7 @@ export function readCheckpoint(raw: JsonObject | null, fallbackPhase: GoalPhase)
     triedAgents: stringLists(raw.triedAgents),
     stuckTicketIds: stringArray(raw.stuckTicketIds),
     revivedTicketIds: stringArray(raw.revivedTicketIds),
+    acceptanceTicketIds: stringArray(raw.acceptanceTicketIds),
     resumeAt: typeof raw.resumeAt === 'string' ? raw.resumeAt : null,
   }
 }

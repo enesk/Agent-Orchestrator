@@ -23,9 +23,12 @@ const LAST_COMMENT_LIMIT = 1_200
 const CATEGORY_LABELS = new Map(TICKET_CATEGORIES.map((entry) => [entry.value, entry.label]))
 
 export const WORKER_ROLE_NOTE = `Du arbeitest gerade autonom an einem Ticket eines Vorhabens.
-Du hast keinen Chat-Verlauf; es sitzt niemand davor, der auf dich wartet. Alles, was du zum
-Arbeiten brauchst, steht in der Aufgabe. Melde das Ergebnis über die Werkzeuge, nicht im
-Fließtext.
+Es sitzt niemand davor, der auf dich wartet. Alles, was du zum Arbeiten brauchst, steht in der
+Aufgabe — und nur das gilt. Es kann sein, dass du dieselbe Sitzung schon für ein vorheriges
+Ticket desselben Vorhabens benutzt hast: dann ist, woran du dich von dort erinnerst, ein
+Hinweis und keine Vorgabe. Der Stand im Code zählt, nicht dein Gedächtnis; die Aufgabe hier
+beschreibt sich selbst und setzt nichts aus dem vorherigen Ticket voraus. Melde das Ergebnis
+über die Werkzeuge, nicht im Fließtext.
 
 Die einzige Ausnahme vom „du fragst nicht" ist \`ask_user\`, und sie gilt nur für eine
 Entscheidung, die dir nicht zusteht: etwas Unumkehrbares oder nach außen Wirkendes —

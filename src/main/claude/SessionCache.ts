@@ -15,6 +15,11 @@ export interface SessionScope {
   projectId: string
   agentId: string
   goalId?: number | null
+  /**
+   * Nur zur Zuordnung des Laufs (Werkzeug-Kontext, Übersicht) — **nicht** Teil des
+   * Scope-Schlüssels, damit aufeinanderfolgende Tickets desselben Agenten im selben Vorhaben
+   * dieselbe Sitzung warm weiterverwenden.
+   */
   ticketId?: string | null
 }
 

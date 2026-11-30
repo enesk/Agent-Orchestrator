@@ -637,6 +637,7 @@ export const de = {
   'main.goalLog.waitingForAgent': 'Warte auf einen freien Agenten — alle sind gestoppt',
   'main.goalLog.ticketStarted': 'Ticket #{number} „{title}" wird bearbeitet',
   'main.goalLog.ticketRetried': 'Ticket #{number} „{title}" wird erneut bearbeitet (Versuch {attempt})',
+  'main.goalLog.ticketChained': 'Ticket #{number} geht an den Agenten, der die Vorbedingung #{dependency} erledigt hat — seine Sitzung läuft warm weiter',
   'main.goalLog.ticketBlocked': 'Ticket #{number} ist blockiert',
   'main.goalLog.ticketDone': 'Ticket #{number} erledigt',
   'main.goalLog.epicClosed': 'Epic #{number} „{title}" wurde ohne eigenen Lauf auf erledigt gesetzt — seine {count} Bedingungen sind erfüllt, eine eigene Umsetzung hat ein Epic nicht',
