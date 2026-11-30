@@ -349,6 +349,9 @@ export const en: Catalog = {
   'ticketDetail.attachments': 'Attachments',
   'ticketDetail.noAttachments': 'No attachments',
   'ticketDetail.attachmentsHint': 'Drag, paste or attach files here.',
+  'ticketDetail.inheritedAttachments': 'Files of the initiative',
+  'ticketDetail.inheritedAttachmentsHint':
+    'These files are attached to the epic of the initiative and apply to this ticket as well. They can only be removed there.',
   'ticketDetail.removeAttachmentTitle': 'Remove attachment',
   'ticketDetail.removeAttachmentMessage':
     '“{name}” will also be deleted from disk. This cannot be undone.',

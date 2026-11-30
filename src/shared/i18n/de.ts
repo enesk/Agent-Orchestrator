@@ -354,6 +354,9 @@ export const de = {
   'ticketDetail.attachments': 'Anhänge',
   'ticketDetail.noAttachments': 'Keine Anhänge',
   'ticketDetail.attachmentsHint': 'Dateien hierher ziehen, einfügen oder anhängen.',
+  'ticketDetail.inheritedAttachments': 'Dateien des Vorhabens',
+  'ticketDetail.inheritedAttachmentsHint':
+    'Diese Dateien hängen am Epic des Vorhabens und gelten für dieses Ticket mit. Entfernen lassen sie sich nur dort.',
   'ticketDetail.removeAttachmentTitle': 'Anhang entfernen',
   'ticketDetail.removeAttachmentMessage':
     '„{name}" wird auch von der Festplatte gelöscht. Das lässt sich nicht rückgängig machen.',

@@ -195,6 +195,12 @@ export interface TicketDetail extends Ticket {
   /** IDs der Tickets, die auf dieses Ticket warten. */
   dependents: string[]
   attachments: MessageAttachment[]
+  /**
+   * Die Dateien, die am Epic desselben Vorhabens hängen und für dieses Ticket mitgelten —
+   * getrennt von `attachments`, weil sie nicht an diesem Ticket hängen und hier auch nicht
+   * entfernt werden können. Sie stehen genau so im Prompt des Agenten.
+   */
+  inheritedAttachments: MessageAttachment[]
 }
 
 export interface ProjectDocument {

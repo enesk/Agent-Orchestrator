@@ -241,6 +241,8 @@ export const ticketDetailSchema = ticketSchema.extend({
   dependencies: z.array(z.string()),
   dependents: z.array(z.string()),
   attachments: z.array(messageAttachmentSchema),
+  /** Die Dateien am Epic des Vorhabens, die für dieses Ticket mitgelten. */
+  inheritedAttachments: z.array(messageAttachmentSchema),
 })
 
 export const projectDocumentSchema = z.object({

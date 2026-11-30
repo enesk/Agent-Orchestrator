@@ -2,7 +2,13 @@ import { getDb, nowIso } from '../connection'
 import { buildUpdate, newId } from '../utils'
 import { detachTicketAttachments, listAttachmentsForTicket } from './messages'
 import type { TicketCategory, TicketStatus } from '@shared/constants'
-import type { Ticket, TicketAuthorType, TicketComment, TicketDetail } from '@shared/types'
+import type {
+  MessageAttachment,
+  Ticket,
+  TicketAuthorType,
+  TicketComment,
+  TicketDetail,
+} from '@shared/types'
 
 interface TicketRow {
   id: string
@@ -139,7 +145,43 @@ export function getTicketDetail(id: string): TicketDetail | null {
     dependencies: listDependencies(id),
     dependents: listDependents(id),
     attachments: listAttachmentsForTicket(id),
+    inheritedAttachments: listInheritedAttachments(ticket),
   }
+}
+
+/**
+ * Die einzige Stelle, an der die Vererbungsregel steht: Ein Teilticket erbt die Dateien, die
+ * am Epic seines Vorhabens hängen. Dort liegen die vorgegebenen Entwürfe, während das Ticket,
+ * das sie umsetzen soll, meist keinen eigenen Anhang hat.
+ *
+ * Sie wird von zwei Seiten gebraucht — vom Worker-Prompt und von der Oberfläche —, und beide
+ * müssen dieselbe Antwort bekommen: Nur so kann der Nutzer am Ticket ablesen, was der Agent
+ * tatsächlich vorgelegt bekommt. Deshalb gibt es hier keine zweite Fassung.
+ *
+ * Übernommen wird nur der Verweis, nicht die Datei: Was schon am Ticket selbst hängt, steht
+ * nicht zweimal da. Ein Epic erbt nichts — es ist selbst die Quelle.
+ */
+export function listInheritedAttachments(ticket: Ticket): MessageAttachment[] {
+  if (ticket.category === 'epic' || ticket.goalId === null) return []
+
+  const epics = listTickets({
+    projectId: ticket.projectId,
+    goalId: ticket.goalId,
+    category: 'epic',
+  })
+  if (epics.length === 0) return []
+
+  const seen = new Set(listAttachmentsForTicket(ticket.id).map((entry) => entry.relativePath))
+  const inherited: MessageAttachment[] = []
+  for (const epic of epics) {
+    if (epic.id === ticket.id) continue
+    for (const attachment of listAttachmentsForTicket(epic.id)) {
+      if (seen.has(attachment.relativePath)) continue
+      seen.add(attachment.relativePath)
+      inherited.push(attachment)
+    }
+  }
+  return inherited
 }
 
 export function nextTicketNumber(projectId: string): number {

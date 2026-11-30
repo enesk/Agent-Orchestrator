@@ -10,6 +10,7 @@ import {
   getTicketByNumber,
   listDependencies,
   listDependents,
+  listInheritedAttachments,
   listTicketComments,
   listTickets,
 } from '../db/repositories/tickets'
@@ -20,7 +21,7 @@ import { missingWorkerMessage, resolveWorkerCandidates, resolveWorkers } from '.
 import { WORKER_ROLE_NOTE, buildWorkerPrompt, workerChatLine } from './prompts'
 import { clearWaitingForGoal, clearWaiting, markWaiting } from './questionWaiters'
 import { GoalAbortedError, runGoalAgent, sleep, throwIfAborted } from './runAgent'
-import type { AgentQuestion, AgentRole, MessageAttachment, ProjectAgent, Ticket } from '@shared/types'
+import type { AgentQuestion, AgentRole, ProjectAgent, Ticket } from '@shared/types'
 import { mainT } from '../app/settings'
 
 /**
@@ -600,7 +601,7 @@ export async function runWorkPhase(ctx: GoalContext): Promise<void> {
             .map((id) => getTicket(id))
             .filter((entry): entry is Ticket => entry !== null),
           attachments: listAttachmentsForTicket(ticket.id),
-          inheritedAttachments: inheritedAttachments(ticket),
+          inheritedAttachments: listInheritedAttachments(ticket),
           attempt,
           lastComment: attempt > 1 ? lastComment(ticket.id) : null,
           answeredQuestions: answeredQuestions(ticket.id),
@@ -670,27 +671,6 @@ export async function runWorkPhase(ctx: GoalContext): Promise<void> {
               }),
       }
     }
-  }
-
-  /**
-   * Die Dateien am Epic desselben Vorhabens. Dort hängen die vorgegebenen Entwürfe, während
-   * das Teilticket, das sie umsetzen soll, meist keinen eigenen Anhang hat. Übernommen wird
-   * nur der Pfad, nicht der Inhalt; was schon am Ticket selbst hängt, steht nicht zweimal da.
-   */
-  function inheritedAttachments(ticket: Ticket): MessageAttachment[] {
-    if (isEpic(ticket)) return []
-
-    const seen = new Set(listAttachmentsForTicket(ticket.id).map((entry) => entry.relativePath))
-    const inherited: MessageAttachment[] = []
-    for (const entry of workset.values()) {
-      if (entry.id === ticket.id || !isEpic(entry)) continue
-      for (const attachment of listAttachmentsForTicket(entry.id)) {
-        if (seen.has(attachment.relativePath)) continue
-        seen.add(attachment.relativePath)
-        inherited.push(attachment)
-      }
-    }
-    return inherited
   }
 
   /** Die letzte Begründung am Ticket — sie erspart dem nächsten Agenten denselben Irrweg. */
