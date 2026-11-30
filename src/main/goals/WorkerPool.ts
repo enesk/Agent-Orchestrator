@@ -18,11 +18,15 @@ import { missingWorkerMessage, resolveWorkerCandidates, resolveWorkers } from '.
 import { WORKER_ROLE_NOTE, buildWorkerPrompt, workerChatLine } from './prompts'
 import { clearWaitingForGoal, clearWaiting, markWaiting } from './questionWaiters'
 import { GoalAbortedError, runGoalAgent, sleep, throwIfAborted } from './runAgent'
-import type { AgentQuestion, ProjectAgent, Ticket } from '@shared/types'
+import type { AgentQuestion, MessageAttachment, ProjectAgent, Ticket } from '@shared/types'
 import { mainT } from '../app/settings'
 
-/** So viele Tickets laufen gleichzeitig. Mehr bringt nichts und macht die Ausgabe unlesbar. */
-const MAX_PARALLEL = 3
+/**
+ * So viele Tickets laufen gleichzeitig. Gemessen an Vorhaben mit breiter Ticketschicht: dort
+ * waren sechs Tickets gleichzeitig bereit, und die Drosselung auf drei hat die Wanduhrzeit um
+ * rund die Hälfte über die reine Agentenzeit gehoben, ohne dass etwas gewonnen war.
+ */
+const MAX_PARALLEL = 6
 /** So oft darf ein Ticket wegen einer gemeldeten Blockade zurück in die Warteschlange. */
 const MAX_REQUEUES = 3
 /** So oft wird ein Ticket angefasst, bevor es als steckengeblieben gilt. */
@@ -36,6 +40,18 @@ const AGENT_WAIT_MS = 5_000
 const QUESTION_WAIT_MS = 15_000
 /** So viele beantwortete Rückfragen gehen in den nächsten Lauf eines Tickets. */
 const MAX_ANSWERS_IN_PROMPT = 3
+
+/**
+ * Was am automatisch geschlossenen Epic stehen bleibt. Ohne diese Zeile wäre im Verlauf nicht
+ * zu erklären, warum die Karte ohne einen einzigen Agentenlauf auf erledigt steht.
+ */
+const EPIC_CLOSED_COMMENT = [
+  'Automatisch geschlossen, ohne eigenen Agentenlauf: Dieses Ticket ist ein Epic — eine',
+  'Überschrift über seine Teiltickets, keine eigene Umsetzung. Die Arbeit lag vollständig in',
+  'den Teiltickets dieses Vorhabens, und die sind alle erledigt. Deshalb hat die Arbeitsphase',
+  'das Epic selbst auf erledigt gesetzt. Es hat kein Agent daran gearbeitet, und am Repository',
+  'wurde dafür nichts geändert.',
+].join(' ')
 
 type OutcomeKind = 'done' | 'blocked' | 'unfinished' | 'failed' | 'asked'
 
@@ -112,6 +128,9 @@ export async function runWorkPhase(ctx: GoalContext): Promise<void> {
       throwIfAborted(ctx.signal)
       absorb(true)
       refreshWaiting()
+      // Vor der Ticketwahl: ein Epic, dessen Bedingungen erfüllt sind, wird hier geschlossen,
+      // statt einen Agenten zu beschäftigen, der daran nichts zu tun hätte.
+      if (closeEpics()) saveCheckpoint()
 
       while (active.size < MAX_PARALLEL) {
         const ticket = pickReady()
@@ -129,8 +148,10 @@ export async function runWorkPhase(ctx: GoalContext): Promise<void> {
       const open = pending()
       if (open.length === 0) break
 
+      // Epics gehören nie zur Arbeitsmenge: sie bekommen keinen Agenten, also darf die Phase
+      // auch nicht auf einen freien Agenten für sie warten.
       const workable = open.filter(
-        (ticket) => !stuck.has(ticket.id) && !waiting.has(ticket.id),
+        (ticket) => !isEpic(ticket) && !stuck.has(ticket.id) && !waiting.has(ticket.id),
       )
       if (workable.length === 0) {
         // Wartende Tickets sind kein Stillstand: die Phase wartet mit, statt sie als
@@ -139,7 +160,9 @@ export async function runWorkPhase(ctx: GoalContext): Promise<void> {
           await waitForAnswer()
           continue
         }
-        reportStuck(open)
+        parkOpenEpics(open)
+        const parked = open.filter((ticket) => !isEpic(ticket))
+        if (parked.length > 0) reportStuck(parked)
         break
       }
       if (workable.some(isReady)) {
@@ -241,7 +264,8 @@ export async function runWorkPhase(ctx: GoalContext): Promise<void> {
   /** Bereit und blockierend zuerst — sonst wartet der Rest auf ein spätes Ticket. */
   function pickReady(): Ticket | null {
     const ready = pending().filter(
-      (ticket) => !stuck.has(ticket.id) && !waiting.has(ticket.id) && isReady(ticket),
+      (ticket) =>
+        !isEpic(ticket) && !stuck.has(ticket.id) && !waiting.has(ticket.id) && isReady(ticket),
     )
     if (ready.length === 0) return null
 
@@ -250,6 +274,90 @@ export async function runWorkPhase(ctx: GoalContext): Promise<void> {
 
   function blockingWeight(ticket: Ticket): number {
     return listDependents(ticket.id).filter((id) => workset.has(id) && !done.has(id)).length
+  }
+
+  // --- Epics ---------------------------------------------------------------
+
+  function isEpic(ticket: Ticket): boolean {
+    return ticket.category === 'epic'
+  }
+
+  /**
+   * Die Bedingungen eines Epics: seine erfassten Vorbedingungen, und wenn es keine hat, die
+   * übrigen Tickets des Vorhabens. Andere Epics zählen nicht mit — sonst warteten zwei Epics
+   * ohne Vorbedingungen gegenseitig aufeinander. Tickets, die umgekehrt auf dieses Epic
+   * warten (die Abnahme tut das gern), zählen ebenfalls nicht mit, aus demselben Grund.
+   */
+  function epicConditions(epic: Ticket): Ticket[] {
+    const declared = listDependencies(epic.id)
+      .map((id) => getTicket(id))
+      .filter((entry): entry is Ticket => entry !== null)
+    if (declared.length > 0) return declared
+
+    return [...workset.keys()]
+      .filter((id) => id !== epic.id)
+      .map((id) => getTicket(id))
+      .filter(
+        (entry): entry is Ticket =>
+          entry !== null && !isEpic(entry) && !listDependencies(entry.id).includes(epic.id),
+      )
+  }
+
+  /**
+   * Schließt die Epics, deren Bedingungen erfüllt sind. Ein Epic ist eine Überschrift und
+   * keine Arbeit: ein Agent, der es bekommt, schreibt nur in den Kommentar, dass er nichts zu
+   * tun hat, und die Karte dreht ihre Runden durch die Warteschlange. Gemessen waren das die
+   * teuersten Läufe eines Vorhabens überhaupt.
+   */
+  function closeEpics(): boolean {
+    let closed = false
+    for (const ticket of pending()) {
+      if (!isEpic(ticket)) continue
+      const conditions = epicConditions(ticket)
+      // Ein Epic ganz ohne Bedingung wird nicht geschlossen: dann fehlen seine Teiltickets,
+      // und das ist ein Befund, keine Erledigung.
+      if (conditions.length === 0) continue
+      if (conditions.some((entry) => entry.status !== 'done')) continue
+
+      tickets.addComment({ ticketId: ticket.id, authorType: 'agent', content: EPIC_CLOSED_COMMENT })
+      const updated = tickets.update(ticket.id, { status: 'done' })
+      workset.set(updated.id, updated)
+      done.add(updated.id)
+      stuck.delete(updated.id)
+      closed = true
+
+      ctx.log({
+        message: mainT()('main.goalLog.epicClosed', {
+          number: ticket.number,
+          title: ticket.title,
+          count: conditions.length,
+        }),
+        phase: 'work',
+        ticketId: ticket.id,
+        status: 'success',
+      })
+    }
+    return closed
+  }
+
+  /**
+   * Am Ende der Phase noch offene Epics: ihre Bedingungen sind nicht erfüllt, sonst wären sie
+   * geschlossen. Sie bekommen trotzdem keinen Agenten — sie bleiben liegen, mit Begründung.
+   */
+  function parkOpenEpics(open: readonly Ticket[]): void {
+    for (const ticket of open) {
+      if (!isEpic(ticket) || stuck.has(ticket.id)) continue
+      const waitingFor = epicConditions(ticket)
+        .filter((entry) => entry.status !== 'done')
+        .map((entry) => `#${entry.number}`)
+      markStuck(
+        ticket,
+        null,
+        waitingFor.length > 0
+          ? `Epic ohne eigene Umsetzung — es wird geschlossen, sobald ${waitingFor.join(', ')} erledigt ist`
+          : 'Epic ohne eigene Umsetzung und ohne Teiltickets, die es zusammenfassen könnte',
+      )
+    }
   }
 
   // --- Agentenwahl ---------------------------------------------------------
@@ -414,6 +522,7 @@ export async function runWorkPhase(ctx: GoalContext): Promise<void> {
             .map((id) => getTicket(id))
             .filter((entry): entry is Ticket => entry !== null),
           attachments: listAttachmentsForTicket(ticket.id),
+          inheritedAttachments: inheritedAttachments(ticket),
           attempt,
           lastComment: attempt > 1 ? lastComment(ticket.id) : null,
           answeredQuestions: answeredQuestions(ticket.id),
@@ -483,6 +592,27 @@ export async function runWorkPhase(ctx: GoalContext): Promise<void> {
               }),
       }
     }
+  }
+
+  /**
+   * Die Dateien am Epic desselben Vorhabens. Dort hängen die vorgegebenen Entwürfe, während
+   * das Teilticket, das sie umsetzen soll, meist keinen eigenen Anhang hat. Übernommen wird
+   * nur der Pfad, nicht der Inhalt; was schon am Ticket selbst hängt, steht nicht zweimal da.
+   */
+  function inheritedAttachments(ticket: Ticket): MessageAttachment[] {
+    if (isEpic(ticket)) return []
+
+    const seen = new Set(listAttachmentsForTicket(ticket.id).map((entry) => entry.relativePath))
+    const inherited: MessageAttachment[] = []
+    for (const entry of workset.values()) {
+      if (entry.id === ticket.id || !isEpic(entry)) continue
+      for (const attachment of listAttachmentsForTicket(entry.id)) {
+        if (seen.has(attachment.relativePath)) continue
+        seen.add(attachment.relativePath)
+        inherited.push(attachment)
+      }
+    }
+    return inherited
   }
 
   /** Die letzte Begründung am Ticket — sie erspart dem nächsten Agenten denselben Irrweg. */
@@ -795,6 +925,7 @@ export async function runWorkPhase(ctx: GoalContext): Promise<void> {
   // --- Abschluss -----------------------------------------------------------
 
   function reportStuck(open: readonly Ticket[]): void {
+    if (open.length === 0) return
     const list = open.map((ticket) => `#${ticket.number} „${ticket.title}"`).join(', ')
     ctx.log({
       message: mainT()('main.goalLog.stuck', {

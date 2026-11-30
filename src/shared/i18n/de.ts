@@ -639,6 +639,7 @@ export const de = {
   'main.goalLog.ticketRetried': 'Ticket #{number} „{title}" wird erneut bearbeitet (Versuch {attempt})',
   'main.goalLog.ticketBlocked': 'Ticket #{number} ist blockiert',
   'main.goalLog.ticketDone': 'Ticket #{number} erledigt',
+  'main.goalLog.epicClosed': 'Epic #{number} „{title}" wurde ohne eigenen Lauf auf erledigt gesetzt — seine {count} Bedingungen sind erfüllt, eine eigene Umsetzung hat ein Epic nicht',
   'main.goalLog.ticketUnfinished': 'Ticket #{number} wurde nicht als erledigt gemeldet',
   'main.goalLog.ticketAborted': 'Ticket #{number} abgebrochen',
   'main.goalLog.ticketFailed': 'Ticket #{number} fehlgeschlagen: {reason}',

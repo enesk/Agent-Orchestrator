@@ -634,6 +634,7 @@ export const tr: Catalog = {
   'main.goalLog.ticketRetried': '#{number} “{title}” bileti yeniden işleniyor ({attempt}. deneme)',
   'main.goalLog.ticketBlocked': '#{number} bileti engelli',
   'main.goalLog.ticketDone': '#{number} bileti tamam',
+  'main.goalLog.epicClosed': '#{number} „{title}" epiği kendi çalışması olmadan tamam olarak işaretlendi — {count} koşulu karşılandı, epiğin kendine ait bir uygulaması yok',
   'main.goalLog.ticketUnfinished': '#{number} bileti tamamlandı olarak bildirilmedi',
   'main.goalLog.ticketAborted': '#{number} bileti iptal edildi',
   'main.goalLog.ticketFailed': '#{number} bileti başarısız oldu: {reason}',

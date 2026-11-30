@@ -634,6 +634,7 @@ export const en: Catalog = {
   'main.goalLog.ticketRetried': 'Ticket #{number} “{title}” is being retried (attempt {attempt})',
   'main.goalLog.ticketBlocked': 'Ticket #{number} is blocked',
   'main.goalLog.ticketDone': 'Ticket #{number} done',
+  'main.goalLog.epicClosed': 'Epic #{number} "{title}" was marked done without a run of its own — its {count} conditions are met, and an epic has no implementation of its own',
   'main.goalLog.ticketUnfinished': 'Ticket #{number} was not reported as done',
   'main.goalLog.ticketAborted': 'Ticket #{number} aborted',
   'main.goalLog.ticketFailed': 'Ticket #{number} failed: {reason}',

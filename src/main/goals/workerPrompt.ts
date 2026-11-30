@@ -1,5 +1,7 @@
 import { TICKET_CATEGORIES, TICKET_STATUS_LABELS } from '@shared/constants'
 import {
+  GOAL_ATTACHMENT_INTRO,
+  GOAL_ATTACHMENT_TITLE,
   TICKET_ATTACHMENT_INTRO,
   TICKET_ATTACHMENT_TITLE,
   attachmentPromptBody,
@@ -49,6 +51,12 @@ export interface WorkerPromptInput {
   guidelines: string | null
   /** Die Dateien am Ticket — sie gehen als Pfad in den Prompt, nicht als Inhalt. */
   attachments: readonly MessageAttachment[]
+  /**
+   * Die Dateien am Epic desselben Vorhabens. Die vorgegebenen Mockups hängen dort, nicht am
+   * Teilticket — ohne diese Vererbung baut der Agent die Seite, ohne den Entwurf gesehen zu
+   * haben. Auch sie gehen als Pfad in den Prompt, nicht als Inhalt.
+   */
+  inheritedAttachments?: readonly MessageAttachment[]
   /** Der wievielte Anlauf dieses Tickets gerade beginnt; 1 ist der erste. */
   attempt?: number
   /** Die letzte Begründung des vorigen Agenten aus `ticket_comment`. */
@@ -81,6 +89,13 @@ export function buildWorkerPrompt(input: WorkerPromptInput): string {
   const attachments = attachmentPromptBody(input.attachments, TICKET_ATTACHMENT_INTRO)
   if (attachments) {
     lines.push('', `## ${TICKET_ATTACHMENT_TITLE}`, '', attachments)
+  }
+
+  // Getrennter Abschnitt, nicht in den obigen gemischt: der Agent muss sehen, dass diese
+  // Dateien am Vorhaben hängen und nicht an seinem Ticket.
+  const inherited = attachmentPromptBody(input.inheritedAttachments ?? [], GOAL_ATTACHMENT_INTRO)
+  if (inherited) {
+    lines.push('', `## ${GOAL_ATTACHMENT_TITLE}`, '', inherited)
   }
 
   // Vor allem Weiteren — insbesondere vor den Regeln: sie entscheiden mit, was erlaubt ist.

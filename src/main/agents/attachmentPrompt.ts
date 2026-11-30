@@ -64,3 +64,18 @@ export const TICKET_ATTACHMENT_INTRO = [
   'Projektverzeichnisses — lies jede Datei mit deinem Read-Werkzeug, bevor du zu arbeiten',
   'anfängst, und richte deine Arbeit inhaltlich nach ihnen aus.',
 ].join('\n')
+
+export const GOAL_ATTACHMENT_TITLE = 'Dateien des Vorhabens'
+
+/**
+ * Geerbte Anhänge: sie hängen nicht an diesem Ticket, sondern am Epic des Vorhabens. Das muss
+ * dastehen — „An diesem Ticket hängen diese Dateien" wäre für sie sachlich falsch, und ein
+ * Agent, der die Vorgabe für fremd hält, baut an ihr vorbei.
+ */
+export const GOAL_ATTACHMENT_INTRO = [
+  'Diese Dateien hängen am Epic dieses Vorhabens, nicht an deinem Ticket — sie sind die',
+  'Vorgabe für das Vorhaben als Ganzes und gelten damit auch für deine Arbeit. Die Pfade sind',
+  'absolut und liegen außerhalb des Projektverzeichnisses — lies jede Datei mit deinem',
+  'Read-Werkzeug, bevor du zu arbeiten anfängst, und richte deine Arbeit inhaltlich nach ihnen',
+  'aus. Suche keine eigene Fassung im Projekt: diese Dateien sind die Vorlage.',
+].join('\n')
