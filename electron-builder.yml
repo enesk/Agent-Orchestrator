@@ -3,9 +3,23 @@ productName: Orchestrator Agent
 directories:
   output: release
   buildResources: assets
+# ACHTUNG: Diese Liste NICHT auf `out/**` + `package.json` zusammenstreichen.
+# Sobald `files` gesetzt ist, ersetzt es die Standardregeln von electron-builder. Ohne einen
+# Eintrag fuer `node_modules` landen dann nur die zehn direkten Abhaengigkeiten aus
+# package.json im app.asar, waehrend ALLE transitiven fehlen. Genau das hat 2.1.0/2.1.1
+# unbrauchbar gemacht: `electron-store` war da, sein `conf` nicht — die App starb beim Start
+# mit "Cannot find module 'conf'"; `react-markdown` ohne `unified`/`vfile` haette die
+# Markdown-Anzeige mitgerissen.
+# `node_modules/**` nimmt den vollstaendigen Produktionsbaum mit. devDependencies kommen
+# dadurch NICHT mit: electron-builder laeuft vorher den Abhaengigkeitsbaum aus package.json
+# und package-lock.json ab und sammelt ausschliesslich Produktionsabhaengigkeiten ein; diese
+# Glob-Muster filtern nur noch innerhalb dieser Auswahl.
+# Nachgewiesen wird das vor jeder Veroeffentlichung, siehe docs/RELEASE.md: app.asar entpacken
+# und jeden Einstiegspunkt mit Nodes Resolver aufloesen.
 files:
   - out/**
   - package.json
+  - node_modules/**
 extraResources:
   - from: assets
     to: assets
