@@ -230,22 +230,14 @@ npm version patch --no-git-tag-version   # 2.0.0 → 2.0.1
 (`minor` für neue Funktionen, `major` für Brüche. `--no-git-tag-version` lässt Git in Ruhe;
 committen kannst du danach wie immer.)
 
-**4b. Den Release-Entwurf vorher anlegen.** Klingt überflüssig, ist es nicht:
-electron-builder lädt DMG und Blockmap **parallel** hoch. Existiert der Release noch nicht,
-stellen beide Vorgänge gleichzeitig fest „gibt es nicht" und legen je einen an — das Ergebnis
-sind zwei Entwürfe mit demselben Tag und den Dateien darauf verteilt. Am 10.11.2026 bei
-v2.0.0 passiert. Ein vorab angelegter Entwurf nimmt dem Wettlauf die Grundlage:
+**4b. Bauen — ohne Hochladen.** electron-builder lädt die Dateien **parallel** hoch, und wenn
+der Release noch nicht existiert, stellen alle Vorgänge gleichzeitig „gibt es nicht" fest und
+legen je einen an — das Ergebnis sind zwei Releases mit demselben Tag und den Dateien darauf
+verteilt. Am 10.11.2026 bei v2.0.0 passiert, danach noch zweimal. Deshalb wird nicht mehr
+beim Bauen hochgeladen, sondern erst in 4d, in einem Schritt:
 
 ```bash
-gh release create v2.0.1 --repo enesk/Agent-Orchestrator-releases \
-  --draft --title "2.0.1" --notes "Was sich geändert hat."
-```
-
-**4c. Bauen, unterschreiben, notarisieren, hochladen — ein Befehl:**
-
-```bash
-source ~/.orchestrator-release.env
-npm run release:mac
+npm run build && npx electron-builder --mac --publish never
 ```
 
 Was dabei passiert, in dieser Reihenfolge:
@@ -253,29 +245,67 @@ Was dabei passiert, in dieser Reihenfolge:
 1. `electron-vite build` baut Main, Preload und Renderer nach `out/`.
 2. `electron-builder` packt die App, unterschreibt sie mit „Developer ID Application" und
    der gehärteten Laufzeit (`assets/entitlements.mac.plist`).
-3. Die App geht zur Notarisierung an Apple. **Das dauert: fünf bis zwanzig Minuten**, in
-   denen die Ausgabe stillsteht. Das ist normal, nicht abbrechen.
-4. Das Ergebnis wird an die App geheftet (`stapler`), dann entsteht das `.dmg` in `release/`.
-5. Das `.dmg` und die `latest-mac.yml` werden als **Entwurf** eines Releases in
-   `enesk/Agent-Orchestrator-releases` hochgeladen.
+3. Notarisierung wird übersprungen, solange `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` und
+   `APPLE_TEAM_ID` nicht in der Umgebung stehen. Mit ihnen geht die App zu Apple, und
+   **das dauert fünf bis zwanzig Minuten**, in denen die Ausgabe stillsteht — nicht abbrechen.
+4. In `release/` entstehen `.dmg`, `.dmg.blockmap`, `.zip`, `.zip.blockmap` und
+   `latest-mac.yml`.
 
-**4d. Nachsehen, dass der Entwurf vollständig ist.** Drei Dateien müssen daran hängen —
-ohne `latest-mac.yml` findet keine installierte App die neue Version:
+**4c. Vor dem Hochladen nachweisen, dass das Paket stimmt.** Drei Prüfungen, jede ein
+Abbruchgrund:
+
+```bash
+# 1. Sucht der Updater nach veröffentlichten Releases — nicht nach Entwürfen?
+grep releaseType "release/mac-arm64/Orchestrator Agent.app/Contents/Resources/app-update.yml"
+```
+
+Erwartet: `releaseType: release` oder die Zeile fehlt ganz. Steht dort `draft`, ist die
+fertige App blind: Entwürfe sind ohne Authentifizierung unsichtbar, und die Suche endet mit
+„No published versions on GitHub".
+
+```bash
+# 2. Liegt der vollständige Produktionsbaum im app.asar?
+npx asar extract "release/mac-arm64/Orchestrator Agent.app/Contents/Resources/app.asar" /tmp/asar-check
+```
+
+Dann für jede der Produktionsabhängigkeiten aus `package.json` den Einstiegspunkt mit Nodes
+Resolver auflösen (`require.resolve` mit `paths: ['/tmp/asar-check']`). Jede fehlgeschlagene
+Auflösung ist ein Abbruchgrund. Zusätzlich müssen die transitiven Brocken da sein (`conf`,
+`type-fest`, `unified`, `vfile`) und die Entwicklungswerkzeuge nicht (`electron`,
+`typescript`, `vite`, `tailwindcss`).
+
+```bash
+# 3. Führt latest-mac.yml die ZIP als `path`?
+grep -A2 '^path:' release/latest-mac.yml
+```
+
+Squirrel.Mac spielt ausschließlich ZIPs ein. Zeigt `path` auf das DMG, bricht
+electron-updater mit „ZIP file not provided" ab.
+
+**4d. In einem Schritt hochladen und veröffentlichen.** Kein Entwurf — die installierten Apps
+suchen nach veröffentlichten Releases:
+
+```bash
+gh release create v2.0.1 --repo enesk/Agent-Orchestrator-releases \
+  --title v2.0.1 --notes "Was sich geändert hat." \
+  release/*.dmg release/*.dmg.blockmap release/*.zip release/*.zip.blockmap \
+  release/latest-mac.yml
+```
+
+> `gh` ersetzt Leerzeichen in Dateinamen durch Punkte. Die hochgeladenen Namen **müssen**
+> exakt denen in `latest-mac.yml` entsprechen. Passt das nicht, die Dateien vorher umbenennen
+> und `latest-mac.yml` an die neuen Namen angleichen — niemals umgekehrt.
+
+**4e. Nachsehen, dass der Release vollständig ist:**
 
 ```bash
 gh api repos/enesk/Agent-Orchestrator-releases/releases \
   -q '.[] | "id=\(.id) tag=\(.tag_name) draft=\(.draft) assets=\([.assets[].name] | join(\", \"))"'
+gh api repos/enesk/Agent-Orchestrator-releases/releases/latest -q .tag_name
 ```
 
-Erwartet: **genau ein** Eintrag je Version, mit `.dmg`, `.dmg.blockmap` und `latest-mac.yml`.
-
-**4e. Den Release-Entwurf veröffentlichen.** Solange der Entwurf nicht veröffentlicht ist,
-sieht ihn keine installierte App:
-
-```bash
-gh release list --repo enesk/Agent-Orchestrator-releases
-gh release edit v2.0.1 --repo enesk/Agent-Orchestrator-releases --draft=false
-```
+Erwartet: **genau ein** Eintrag je Version mit fünf Dateien, `draft=false`,
+`prerelease=false`, und `releases/latest` nennt die neue Version.
 
 Ab diesem Moment finden alle installierten Apps die neue Version — beim Start und danach
 alle sechs Stunden. Geladen wird im Hintergrund, **eingespielt erst beim nächsten Beenden**.

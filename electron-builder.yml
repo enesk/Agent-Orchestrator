@@ -3,9 +3,23 @@ productName: Orchestrator Agent
 directories:
   output: release
   buildResources: assets
+# ACHTUNG: Diese Liste NICHT auf `out/**` + `package.json` zusammenstreichen.
+# Sobald `files` gesetzt ist, ersetzt es die Standardregeln von electron-builder. Ohne einen
+# Eintrag fuer `node_modules` landen dann nur die zehn direkten Abhaengigkeiten aus
+# package.json im app.asar, waehrend ALLE transitiven fehlen. Genau das hat 2.1.0/2.1.1
+# unbrauchbar gemacht: `electron-store` war da, sein `conf` nicht — die App starb beim Start
+# mit "Cannot find module 'conf'"; `react-markdown` ohne `unified`/`vfile` haette die
+# Markdown-Anzeige mitgerissen.
+# `node_modules/**` nimmt den vollstaendigen Produktionsbaum mit. devDependencies kommen
+# dadurch NICHT mit: electron-builder laeuft vorher den Abhaengigkeitsbaum aus package.json
+# und package-lock.json ab und sammelt ausschliesslich Produktionsabhaengigkeiten ein; diese
+# Glob-Muster filtern nur noch innerhalb dieser Auswahl.
+# Nachgewiesen wird das vor jeder Veroeffentlichung, siehe docs/RELEASE.md: app.asar entpacken
+# und jeden Einstiegspunkt mit Nodes Resolver aufloesen.
 files:
   - out/**
   - package.json
+  - node_modules/**
 extraResources:
   - from: assets
     to: assets
@@ -21,15 +35,29 @@ publish:
   provider: github
   owner: enesk
   repo: Agent-Orchestrator-releases
-  # Entwurf: hochgeladen wird von selbst, veröffentlicht wird von Hand. Solange der Entwurf
-  # steht, sieht ihn keine installierte App — siehe docs/RELEASE.md, Schritt 4c.
-  releaseType: draft
+  # ACHTUNG: `releaseType` steuert NICHT nur das Veroeffentlichen. electron-builder kopiert den
+  # Wert in die mitgebaute `app-update.yml`, und `electron-updater` sucht damit genau nach
+  # Releases dieser Art. Mit `draft` fragt die installierte App nach Entwuerfen — die sind ohne
+  # Authentifizierung unsichtbar, also findet sie nie etwas und meldet "No published versions on
+  # GitHub", selbst wenn veroeffentlichte Releases bereitstehen. Genau das hat die
+  # Selbstaktualisierung von 2.1.0 bis 2.1.2 blind gemacht. Deshalb `release`: der Updater sucht
+  # nach veroeffentlichten Releases. Hochgeladen und veroeffentlicht wird von Hand in einem
+  # Schritt (`gh release create`, siehe docs/RELEASE.md) — nicht ueber `--publish always`.
+  releaseType: release
 
 mac:
   # Nur Apple Silicon: ein Universal-Build wäre doppelt so groß und doppelt so langsam
   # gebaut, ohne dass ihn jemand braucht.
   target:
+    # Das DMG ist fuer die Erstinstallation.
     - target: dmg
+      arch:
+        - arm64
+    # Die ZIP ist fuer die Selbstaktualisierung und darf NICHT entfernt werden: macOS
+    # aktualisiert ueber Squirrel.Mac, und das kann ausschliesslich ZIP-Dateien einspielen,
+    # kein DMG. Fehlt die ZIP, verweist die erzeugte latest-mac.yml auf das DMG und
+    # electron-updater bricht die Suche mit "ZIP file not provided" ab.
+    - target: zip
       arch:
         - arm64
   category: public.app-category.developer-tools
