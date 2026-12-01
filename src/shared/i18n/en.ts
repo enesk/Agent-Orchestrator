@@ -644,6 +644,8 @@ export const en: Catalog = {
   'main.goalLog.ticketFailed': 'Ticket #{number} failed: {reason}',
   'main.goalLog.attempt': '{message} — attempt {count} of {max}, the ticket goes back into the queue',
   'main.goalLog.ticketParked': 'Ticket #{number} “{title}” is parked for now: {reason}. The work phase continues with the other tickets.',
+  'main.goalLog.parkedNoReviewer': 'Acceptance — this initiative\u2019s agent selection holds no agent with a reviewing role (reviewer, PM, planner), and the available implementers built the checked tickets themselves',
+  'main.goalLog.parkedAllBuilders': 'Acceptance — every available reviewer and implementer built the checked tickets themselves, and nobody reviews their own work',
   'main.goalLog.blockerAdded': 'Ticket #{number} “{title}” joins as a prerequisite',
   'main.goalLog.ticketWaits': 'Ticket #{number} waits for #{blocking} (requeue {count})',
   'main.goalLog.dependencyPulled': 'Ticket #{number} “{title}” is a prerequisite of #{target} and was pulled into the initiative',
@@ -665,6 +667,7 @@ export const en: Catalog = {
   'main.goalLog.reviewSilentOpen': { one: 'No verdict from the review — {count} ticket is still open', other: 'No verdict from the review — {count} tickets are still open' },
   'main.goalLog.reworkRound': 'Rework, round {round}',
   'main.goalLog.goalDone': 'Initiative completed — {count} tickets done',
+  'main.goalLog.goalDonePartial': 'Initiative ended — {done} of {total} tickets done, {open} parked',
 
   'main.tool.ticket_create': 'Create ticket',
   'main.tool.ticket_update': 'Update ticket',

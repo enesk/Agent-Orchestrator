@@ -649,6 +649,8 @@ export const de = {
   'main.goalLog.ticketFailed': 'Ticket #{number} fehlgeschlagen: {reason}',
   'main.goalLog.attempt': '{message} — Versuch {count} von {max}, das Ticket geht zurück in die Warteschlange',
   'main.goalLog.ticketParked': 'Ticket #{number} „{title}" bleibt vorerst liegen: {reason}. Die Arbeitsphase läuft mit den übrigen Tickets weiter.',
+  'main.goalLog.parkedNoReviewer': 'Abnahme — in der Agentenauswahl dieses Vorhabens steht kein Agent mit einer Prüfrolle (Reviewer, PM, Planer) bereit, und die freigegebenen Umsetzer haben die geprüften Tickets selbst gebaut',
+  'main.goalLog.parkedAllBuilders': 'Abnahme — alle freigegebenen Prüfer und Umsetzer haben die geprüften Tickets selbst gebaut, und niemand prüft seine eigene Arbeit',
   'main.goalLog.blockerAdded': 'Ticket #{number} „{title}" kommt als Vorbedingung dazu',
   'main.goalLog.ticketWaits': 'Ticket #{number} wartet auf #{blocking} (Wiedervorlage {count})',
   'main.goalLog.dependencyPulled': 'Ticket #{number} „{title}" ist Vorbedingung von #{target} und wurde ins Vorhaben geholt',
@@ -670,6 +672,7 @@ export const de = {
   'main.goalLog.reviewSilentOpen': { one: 'Keine Meldung aus der Abnahme — {count} Ticket ist noch offen', other: 'Keine Meldung aus der Abnahme — {count} Tickets sind noch offen' },
   'main.goalLog.reworkRound': 'Nacharbeit, Runde {round}',
   'main.goalLog.goalDone': 'Vorhaben abgeschlossen — {count} Tickets erledigt',
+  'main.goalLog.goalDonePartial': 'Vorhaben beendet — {done} von {total} Tickets erledigt, {open} liegengeblieben',
 
   'main.tool.ticket_create': 'Ticket anlegen',
   'main.tool.ticket_update': 'Ticket ändern',

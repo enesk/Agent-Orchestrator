@@ -15,9 +15,14 @@ import {
   listTickets,
 } from '../db/repositories/tickets'
 import * as tickets from '../tickets/TicketService'
-import { chainAffinity, ticketDuty, type ChainAffinity } from './chainAffinity'
+import { chainAffinity, ticketDuty, type ChainAffinity, type TicketDuty } from './chainAffinity'
 import { reportActivity, reportRateLimit, type GoalContext } from './context'
-import { missingWorkerMessage, resolveWorkerCandidates, resolveWorkers } from './defaultAgents'
+import {
+  missingWorkerMessage,
+  resolveReviewCandidates,
+  resolveWorkerCandidates,
+  resolveWorkers,
+} from './defaultAgents'
 import { WORKER_ROLE_NOTE, buildWorkerPrompt, workerChatLine } from './prompts'
 import { clearWaitingForGoal, clearWaiting, markWaiting } from './questionWaiters'
 import { GoalAbortedError, runGoalAgent, sleep, throwIfAborted } from './runAgent'
@@ -374,17 +379,45 @@ export async function runWorkPhase(ctx: GoalContext): Promise<void> {
 
   // --- Agentenwahl ---------------------------------------------------------
 
-  function candidates(): ProjectAgent[] {
-    return resolveWorkerCandidates(projectId, selectedAgentIds)
+  /**
+   * Was ein Ticket im Vorhaben ist. Die Arbeitsmenge hält das beim ersten Sehen fest, weil die
+   * Zuweisung es nur bis zum ersten Lauf verrät; fehlt der Eintrag, entscheidet die Zuweisung.
+   */
+  function dutyOf(ticket: Ticket): TicketDuty {
+    return acceptance.has(ticket.id) ? 'acceptance' : ticketDuty(ticket, roleOf)
   }
 
-  function availableAgents(): ProjectAgent[] {
-    return candidates().filter((agent) => !agent.stopped)
+  /**
+   * Der Kandidatenkreis eines Tickets — hier und nur hier wird entschieden, wer dafür
+   * überhaupt in Frage kommt. Eine Abnahme gehört den Prüfrollen (`reviewer`, `pm`,
+   * `planner`), ein Umsetzungsticket den Umsetzern. Ohne diese Unterscheidung wäre ein
+   * Abnahmeticket, das einem `pm` zugewiesen ist, in der Arbeitsphase gar kein Kandidat —
+   * und läge für immer liegen.
+   */
+  function candidates(ticket: Ticket): ProjectAgent[] {
+    return dutyOf(ticket) === 'acceptance'
+      ? resolveReviewCandidates(projectId, selectedAgentIds)
+      : resolveWorkerCandidates(projectId, selectedAgentIds)
   }
 
-  function everyAgentTried(ticketId: string): boolean {
-    const list = tried[ticketId] ?? []
-    return candidates().every((agent) => list.includes(agent.id))
+  /**
+   * `includeStopped` entscheidet, wen der Kreis umfasst: für die Wahl eines Agenten zählen
+   * gestoppte nicht mit, für die Frage „hat es wirklich jeder einmal versucht?" dagegen schon.
+   */
+  function circleOf(list: readonly ProjectAgent[], includeStopped: boolean): ProjectAgent[] {
+    return includeStopped ? [...list] : list.filter((agent) => !agent.stopped)
+  }
+
+  /**
+   * Ob jeder Agent, der dieses Ticket überhaupt übernehmen dürfte, es einmal in der Hand
+   * hatte. Maßstab ist derselbe Kreis, aus dem `allowedAgents()` wählt — sonst wartete ein
+   * Ticket auf Agenten, die dafür nie in Frage kommen, und würde nie geparkt.
+   */
+  function everyAgentTried(ticket: Ticket): boolean {
+    const list = tried[ticket.id] ?? []
+    const circle = allowedAgents(ticket, affinityFor(ticket), true)
+    if (!Array.isArray(circle)) return true
+    return circle.every((agent) => list.includes(agent.id))
   }
 
   /** Wie viele Läufe dieser Agent gerade hat — 0 heißt frei. */
@@ -410,7 +443,7 @@ export async function runWorkPhase(ctx: GoalContext): Promise<void> {
   function affinityFor(ticket: Ticket): ChainAffinity {
     return chainAffinity({
       ticket,
-      duty: acceptance.has(ticket.id) ? 'acceptance' : ticketDuty(ticket, roleOf),
+      duty: dutyOf(ticket),
       dependencies: dependenciesOf(ticket.id),
       worksetTickets: [...workset.values()],
       dependenciesOf,
@@ -527,17 +560,60 @@ export async function runWorkPhase(ctx: GoalContext): Promise<void> {
 
   // --- Ausführung ----------------------------------------------------------
 
+  /**
+   * Warum eine Abnahme niemanden findet. Beides führt dazu, dass das Ticket liegen bleibt,
+   * aber aus gegensätzlichen Gründen — und das muss im Protokoll unterscheidbar sein, sonst
+   * liest sich ein zu enger Kandidatenkreis wie ein Vorhaben voller Selbstprüfer.
+   */
+  type NoAgentReason = 'noReviewer' | 'allBuilders'
+
+  /**
+   * Wer dieses Ticket jetzt übernehmen darf. Grundlage ist der Kandidatenkreis der Pflicht;
+   * davon fällt weg, wer die geprüfte Arbeit selbst gebaut hat — niemand prüft seine eigene
+   * Arbeit. Bleibt für eine Abnahme kein Prüfer übrig, springt ein unbeteiligter Umsetzer
+   * ein, bevor das Ticket liegen bleibt.
+   *
+   * Eine leere Liste heißt „gerade ist niemand frei"; eine `NoAgentReason` heißt „hier wird
+   * nie jemand frei werden".
+   */
+  function allowedAgents(
+    ticket: Ticket,
+    affinity: ChainAffinity,
+    includeStopped = false,
+  ): ProjectAgent[] | NoAgentReason {
+    const uninvolved = (list: readonly ProjectAgent[]): ProjectAgent[] =>
+      list.filter((entry) => !affinity.excludedAgentIds.includes(entry.id))
+
+    const circle = circleOf(candidates(ticket), includeStopped)
+    if (dutyOf(ticket) !== 'acceptance') return uninvolved(circle)
+
+    // Ab hier ist `circle` der Kreis der freigegebenen Prüfer dieses Vorhabens.
+    const freeReviewers = uninvolved(circle)
+    if (freeReviewers.length > 0) return freeReviewers
+
+    // Kein unbeteiligter Prüfer übrig: ein Umsetzer, der an der geprüften Arbeit nicht
+    // beteiligt war, nimmt lieber ab, als dass die Abnahme niemand macht.
+    const workers = circleOf(resolveWorkerCandidates(projectId, selectedAgentIds), includeStopped)
+    const freeWorkers = uninvolved(workers)
+    if (freeWorkers.length > 0) return freeWorkers
+
+    // Niemand da, der auch nur theoretisch könnte: das ist kein Grund zum Parken, sondern
+    // ein Grund zum Warten — ein gestoppter Agent kann jederzeit wieder freigegeben werden.
+    if (circle.length === 0 && workers.length === 0) return []
+    return circle.length === 0 ? 'noReviewer' : 'allBuilders'
+  }
+
   /** `false` heißt nur: gerade ist kein Agent frei. Das Ticket bleibt unangetastet. */
   function start(ticket: Ticket): boolean {
     const affinity = affinityFor(ticket)
-    const available = availableAgents()
-    // Eine Abnahme darf niemals an den Agenten gehen, der die geprüfte Arbeit gebaut hat.
-    const allowed = available.filter((entry) => !affinity.excludedAgentIds.includes(entry.id))
-    if (allowed.length === 0 && available.length > 0) {
+    const allowed = allowedAgents(ticket, affinity)
+    if (!Array.isArray(allowed)) {
       markStuck(
         ticket,
         null,
-        'Abnahme — alle freigegebenen Agenten haben die geprüften Tickets selbst gebaut, und niemand prüft seine eigene Arbeit',
+        allowed === 'noReviewer'
+          ? mainT()('main.goalLog.parkedNoReviewer')
+          : mainT()('main.goalLog.parkedAllBuilders'),
       )
       return false
     }
@@ -748,7 +824,7 @@ export async function runWorkPhase(ctx: GoalContext): Promise<void> {
     attempts[ticket.id] = count
     reopen(ticket.id)
 
-    if (count >= MAX_ATTEMPTS && everyAgentTried(ticket.id)) {
+    if (count >= MAX_ATTEMPTS && everyAgentTried(ticket)) {
       markStuck(ticket, agentId, `${message} — ${count} Versuche mit allen freigegebenen Agenten`)
       return
     }

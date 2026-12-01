@@ -1,10 +1,10 @@
-import { DEFAULT_AGENT_MODEL, type AgentEffort } from '@shared/constants'
+import { DEFAULT_AGENT_MODEL, REVIEW_ROLES, type AgentEffort } from '@shared/constants'
 import { listProjectAgents } from '../db/repositories/agents'
 import * as agents from '../agents/AgentService'
 import type { TranslationKey } from '@shared/i18n'
 import { mainT } from '../app/settings'
 import { scopedLogger } from '../Logger'
-import type { ProjectAgent } from '@shared/types'
+import type { AgentRole, ProjectAgent } from '@shared/types'
 
 const log = scopedLogger('goals.agents')
 
@@ -90,6 +90,17 @@ export function ensureRoleAgent(projectId: string, role: 'planner' | 'pm' | 'rev
   return agents.addToProject(projectId, created.id)
 }
 
+/** Die Agenten des Projekts mit einer dieser Rollen, auf die Auswahl des Vorhabens begrenzt. */
+function withRoles(
+  projectId: string,
+  selectedAgentIds: readonly string[],
+  roles: readonly AgentRole[],
+): ProjectAgent[] {
+  const all = listProjectAgents(projectId).filter((agent) => roles.includes(agent.role))
+  if (selectedAgentIds.length === 0) return all
+  return all.filter((agent) => selectedAgentIds.includes(agent.id))
+}
+
 /**
  * Alle für das Vorhaben freigegebenen Umsetzer — auch gestoppte. Der WorkerPool braucht diese
  * Menge, um zu wissen, wann wirklich jeder Agent ein Ticket einmal in der Hand hatte.
@@ -98,16 +109,30 @@ export function resolveWorkerCandidates(
   projectId: string,
   selectedAgentIds: readonly string[],
 ): ProjectAgent[] {
-  const all = listProjectAgents(projectId).filter((agent) => agent.role === 'worker')
-  const selected = selectedAgentIds.length > 0
-    ? all.filter((agent) => selectedAgentIds.includes(agent.id))
-    : all
-  return selected.length > 0 ? selected : all
+  const selected = withRoles(projectId, selectedAgentIds, ['worker'])
+  if (selected.length > 0) return selected
+  // Eine Auswahl ohne einen einzigen Umsetzer wäre für die Arbeitsphase keine Auswahl:
+  // dann zählen alle Umsetzer des Projekts.
+  return withRoles(projectId, [], ['worker'])
 }
 
 /** Die Umsetzer des Vorhabens: Rolle `worker`, nicht gestoppt, ggf. auf die Auswahl begrenzt. */
 export function resolveWorkers(projectId: string, selectedAgentIds: readonly string[]): ProjectAgent[] {
   return resolveWorkerCandidates(projectId, selectedAgentIds).filter((agent) => !agent.stopped)
+}
+
+/**
+ * Alle für das Vorhaben freigegebenen Prüfer — auch gestoppte, damit der WorkerPool weiß, wann
+ * jeder Prüfer ein Abnahmeticket einmal in der Hand hatte. Anders als bei den Umsetzern gibt
+ * es hier **keinen** Rückfall auf alle Agenten des Projekts: wer prüfen darf, steht in der
+ * Agentenauswahl des Vorhabens, und eine Abnahme bei einem Agenten außerhalb dieser Auswahl
+ * wäre eine Freigabe, die niemand erteilt hat.
+ */
+export function resolveReviewCandidates(
+  projectId: string,
+  selectedAgentIds: readonly string[],
+): ProjectAgent[] {
+  return withRoles(projectId, selectedAgentIds, REVIEW_ROLES)
 }
 
 /** Meldung, wenn kein Umsetzer bereitsteht — die Engine legt für diese Rolle nichts an. */
