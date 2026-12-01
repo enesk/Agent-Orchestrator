@@ -644,6 +644,8 @@ export const tr: Catalog = {
   'main.goalLog.ticketFailed': '#{number} bileti başarısız oldu: {reason}',
   'main.goalLog.attempt': '{message} — {max} denemeden {count}. denemesi, bilet kuyruğa geri dönüyor',
   'main.goalLog.ticketParked': '#{number} “{title}” bileti şimdilik bekletiliyor: {reason}. Çalışma aşaması diğer biletlerle sürüyor.',
+  'main.goalLog.parkedNoReviewer': 'Kabul — bu girişimin ajan seçiminde denetleyici rolü (reviewer, PM, planlayıcı) olan hiçbir ajan yok ve uygun uygulayıcılar denetlenen biletleri kendileri yaptı',
+  'main.goalLog.parkedAllBuilders': 'Kabul — uygun bütün denetleyiciler ve uygulayıcılar denetlenen biletleri kendileri yaptı, kimse kendi işini denetlemez',
   'main.goalLog.blockerAdded': '#{number} “{title}” bileti ön koşul olarak ekleniyor',
   'main.goalLog.ticketWaits': '#{number} bileti #{blocking} biletini bekliyor ({count}. yeniden sıraya alma)',
   'main.goalLog.dependencyPulled': '#{number} “{title}” bileti #{target} biletinin ön koşulu ve girişime dâhil edildi',
@@ -665,6 +667,7 @@ export const tr: Catalog = {
   'main.goalLog.reviewSilentOpen': { other: 'İncelemeden bildirim yok — {count} bilet hâlâ açık' },
   'main.goalLog.reworkRound': 'Düzeltme, {round}. tur',
   'main.goalLog.goalDone': 'Girişim tamamlandı — {count} bilet bitti',
+  'main.goalLog.goalDonePartial': 'Girişim bitti — {total} biletin {done} tanesi tamam, {open} tanesi bekletiliyor',
 
   'main.tool.ticket_create': 'Bilet oluştur',
   'main.tool.ticket_update': 'Bileti güncelle',

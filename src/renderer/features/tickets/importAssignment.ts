@@ -1,3 +1,4 @@
+import { REVIEW_ROLES } from '@shared/constants'
 import type { AgentRole, ProjectAgent } from '@shared/types'
 
 /**
@@ -9,13 +10,6 @@ export interface ImportAssignmentChoice {
   workerAgentId: string | null
   reviewerAgentId: string | null
 }
-
-/**
- * Rollen, die abnehmen dürfen. Dieselbe Grenze zieht `ticketDuty()` zur Laufzeit: alles außer
- * `worker` gilt dort als Abnahme — ein Prüfticket muss also einem solchen Agenten gehören,
- * sonst trennt die Kettentreue Prüfer und Umsetzer nicht.
- */
-const REVIEW_ROLES: readonly AgentRole[] = ['reviewer', 'pm', 'planner']
 
 export function isReviewRole(role: AgentRole): boolean {
   return REVIEW_ROLES.includes(role)

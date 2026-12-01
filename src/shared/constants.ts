@@ -71,6 +71,13 @@ export function resolveEffortForModel(model: string, effort: string | null | und
 
 export type AgentRole = 'worker' | 'planner' | 'pm' | 'reviewer'
 
+/**
+ * Die Rollen, die abnehmen dürfen — alles außer `worker`. Dieselbe Grenze zieht `ticketDuty()`
+ * zur Laufzeit: ein Ticket, das einem Agenten mit einer dieser Rollen gehört, ist eine Abnahme.
+ * Die Reihenfolge ist die Vorzugsreihenfolge, wenn ein Prüfer vorgeschlagen werden soll.
+ */
+export const REVIEW_ROLES: readonly AgentRole[] = ['reviewer', 'pm', 'planner']
+
 export interface AgentRoleOption {
   value: AgentRole
   label: string

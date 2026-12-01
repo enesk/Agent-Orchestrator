@@ -274,9 +274,16 @@ async function drive(ctx: GoalContext): Promise<void> {
 }
 
 function finish(ctx: GoalContext): void {
-  const done = listTickets({ projectId: ctx.project.id, goalId: ctx.goalId }).filter(
-    (ticket) => ticket.status === 'done',
-  ).length
+  const all = listTickets({ projectId: ctx.project.id, goalId: ctx.goalId })
+  const done = all.filter((ticket) => ticket.status === 'done').length
+  /**
+   * Tickets, die am Ende offen stehen. Das kommt vor, ohne dass das Vorhaben scheitert: die
+   * Arbeitsphase parkt, was sie nicht vergeben kann, und die Abnahme darf trotzdem freigeben.
+   * Dann aber darf die Schlusszeile nicht „abgeschlossen" sagen und die Zahl offenlassen —
+   * sonst stehen „Vorhaben abgeschlossen — 1 Tickets erledigt" und „1 von 3 Tickets erledigt"
+   * nebeneinander und widersprechen sich scheinbar.
+   */
+  const open = all.length - done
 
   const goal = withTransaction(() =>
     updateGoal(ctx.goalId, {
@@ -290,11 +297,14 @@ function finish(ctx: GoalContext): void {
   )
   emitGoalChanged(goal)
   ctx.log({
-    message: mainT()('main.goalLog.goalDone', { count: done }),
+    message:
+      open === 0
+        ? mainT()('main.goalLog.goalDone', { count: done })
+        : mainT()('main.goalLog.goalDonePartial', { done, total: all.length, open }),
     phase: 'done',
-    status: 'success',
+    status: open === 0 ? 'success' : 'failed',
   })
-  log.info('Vorhaben abgeschlossen', { goalId: ctx.goalId })
+  log.info('Vorhaben abgeschlossen', { goalId: ctx.goalId, done, open })
 }
 
 function markCancelled(goalId: number): Goal {
