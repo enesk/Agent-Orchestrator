@@ -9,6 +9,13 @@ export {
   openCount,
   type AskInput,
 } from './QuestionService'
+export {
+  ApprovalLimitError,
+  decide,
+  getRequest,
+  requestStart,
+  type RequestStartInput,
+} from './ApprovalService'
 export { initQuestions, stopQuestions } from './wiring'
 export {
   ASK_USER_DESCRIPTION,

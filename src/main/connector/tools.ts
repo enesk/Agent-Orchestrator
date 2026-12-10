@@ -12,34 +12,32 @@ import {
   planTicketImport,
   type TicketImportFile,
 } from '@shared/ticketImport'
-import type { Project, Ticket } from '@shared/types'
+import type { Ticket } from '@shared/types'
 import { notify } from '../app/notifications'
 import { mainT } from '../app/settings'
 import { saveAttachment } from '../chat'
-import { listProjectAgents } from '../db/repositories/agents'
 import { listProjects } from '../db/repositories/projects'
-import {
-  getTicketByExternalId,
-  getTicketByNumber,
-  listTickets,
-} from '../db/repositories/tickets'
+import { listTickets } from '../db/repositories/tickets'
 import { emitEvent } from '../ipc/events'
 import { fail, ok } from '../mcp/tools/result'
 import { mimeForExtension } from '../remote/mime'
 import * as tickets from '../tickets/TicketService'
 import { recordCall } from './audit'
+import { resolveAgent, resolveProject, resolveTicket } from './resolve'
 import { analyzeSchedule } from './schedule'
+import { registerStartRequestTools } from './startRequest'
 
 /**
- * Die vier Werkzeuge, die claude.ai über den Konnektor sieht. Der Umfang ist die
+ * Die Werkzeuge, die claude.ai über den Konnektor sieht. Der Umfang ist die
  * Sicherheitsgrenze dieses Servers und nicht erweiterbar, ohne diesen Satz zu ändern:
  *
- * **Lesen, prüfen, Tickets anlegen, Datei anhängen. Nichts starten, nichts löschen,
- * nichts an Einstellungen, Agenten, Skills oder MCP-Servern ändern.**
+ * **Lesen, prüfen, Tickets anlegen, Datei anhängen, einen Start anfragen. Nichts starten,
+ * nichts löschen, nichts an Einstellungen, Agenten, Skills oder MCP-Servern ändern.**
  *
  * Grund: Die Agenten dieser App haben über SSH Zugang zu Produktionsservern. Ein aus dem
  * Internet erreichbarer Startknopf wäre ein Fernzugriff auf laufende Webseiten. Ein Vorhaben
- * startet weiterhin ausschließlich Enes in der App.
+ * startet weiterhin ausschließlich Enes, mit seiner ausdrücklichen Freigabe in der App —
+ * `request_goal_start` in `startRequest.ts` kann sie nur **anfragen**, nie erteilen.
  */
 
 const ticketSetSchema = z.union([z.string().min(1), z.record(z.string(), z.unknown())])
@@ -59,56 +57,6 @@ function readSet(input: TicketSetInput): ReadSet | { error: string } {
   } catch (error) {
     if (error instanceof TicketImportError) return { error: error.message }
     return { error: error instanceof Error ? error.message : String(error) }
-  }
-}
-
-/** Kennung oder Name, Groß- und Kleinschreibung gleichgültig. Mehrdeutiges wird abgelehnt. */
-function resolveProject(raw: string): { project: Project } | { error: string } {
-  const needle = raw.trim().toLowerCase()
-  const all = listProjects()
-  if (needle === '') return { error: 'Bitte ein Projekt angeben (Kennung oder Name).' }
-
-  const byId = all.find((project) => project.id.toLowerCase() === needle)
-  if (byId) return { project: byId }
-
-  const byName = all.filter((project) => project.name.toLowerCase() === needle)
-  if (byName.length === 1) return { project: byName[0]! }
-  if (byName.length > 1) {
-    return {
-      error:
-        `Es gibt mehrere Projekte mit dem Namen „${raw}". Nimm die Kennung: ` +
-        byName.map((project) => project.id).join(', '),
-    }
-  }
-
-  const known = all.map((project) => `${project.name} (${project.id})`).join('; ') || '—'
-  return { error: `Kein Projekt „${raw}". Vorhanden: ${known}` }
-}
-
-interface AgentChoice {
-  id: string | null
-  label: string
-  error?: string
-}
-
-function resolveAgent(projectId: string, raw: string | undefined): AgentChoice {
-  if (raw === undefined || raw.trim() === '') return { id: null, label: 'unzugewiesen' }
-
-  const needle = raw.trim().toLowerCase()
-  const agents = listProjectAgents(projectId)
-  const match = agents.find(
-    (agent) =>
-      agent.mentionKey.toLowerCase() === needle ||
-      agent.mentionKey.replace(/^@/, '').toLowerCase() === needle ||
-      agent.name.toLowerCase() === needle,
-  )
-  if (match) return { id: match.id, label: `${match.name} (${match.mentionKey})` }
-
-  const known = agents.map((agent) => `${agent.name} ${agent.mentionKey}`).join('; ') || '—'
-  return {
-    id: null,
-    label: 'unzugewiesen',
-    error: `Kein Agent „${raw}" in diesem Projekt. Vorhanden: ${known}`,
   }
 }
 
@@ -491,35 +439,11 @@ export function registerConnectorTools(server: McpServer): void {
       )
     },
   )
-}
 
-function resolveTicket(
-  projectId: string,
-  reference: number | string,
-): { ticket: Ticket } | { error: string } {
-  if (typeof reference === 'number') {
-    const byNumber = getTicketByNumber(projectId, reference)
-    return byNumber
-      ? { ticket: byNumber }
-      : { error: `In diesem Projekt gibt es kein Ticket #${reference}.` }
-  }
-
-  const raw = reference.trim()
-  const asNumber = /^#?\d+$/.test(raw) ? Number.parseInt(raw.replace('#', ''), 10) : null
-  if (asNumber !== null) {
-    const byNumber = getTicketByNumber(projectId, asNumber)
-    if (byNumber) return { ticket: byNumber }
-  }
-
-  const byExternal = getTicketByExternalId(projectId, raw)
-  if (byExternal) return { ticket: byExternal }
-
-  return {
-    error:
-      `Kein Ticket „${reference}" in diesem Projekt — weder als Nummer noch als Kennung aus ` +
-      'der Importdatei. Importiere das Set zuerst, oder nimm eine Nummer aus der Antwort von ' +
-      '`import_ticket_set`.',
-  }
+  // --- 5. und 6. Start anfragen und nachsehen ------------------------------
+  // Sie stehen in einer eigenen Datei, weil an ihnen die Freigabe hängt und der Grund dafür
+  // dort zusammen mit ihnen dokumentiert ist. Starten kann keines von beiden.
+  registerStartRequestTools(server)
 }
 
 function decodeContent(

@@ -263,10 +263,13 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
       capabilities: { tools: {} },
       instructions:
         'Dies ist der Konnektor zum Orchestrator von Enes. Er kann Projekte auflisten, ein ' +
-        'Ticketset prüfen, ein Ticketset importieren und eine Datei an ein Ticket hängen — ' +
-        'mehr nicht. Es lässt sich damit nichts starten, nichts löschen und keine ' +
-        'Einstellung ändern. Prüfe ein Ticketset immer mit `validate_ticket_set`, bevor du ' +
-        'es importierst.',
+        'Ticketset prüfen, ein Ticketset importieren, eine Datei an ein Ticket hängen und ' +
+        'den Start eines Vorhabens ANFRAGEN — mehr nicht. Es lässt sich damit nichts ' +
+        'löschen und keine Einstellung ändern, und vor allem lässt sich damit nichts ' +
+        'starten: `request_goal_start` legt nur eine Anfrage an, die in Enes\u2019 App auf ' +
+        'seine Freigabe wartet. Behaupte nie, ein Vorhaben laufe — ob er freigegeben hat, ' +
+        'sagt dir allein `get_start_request`. Prüfe ein Ticketset immer mit ' +
+        '`validate_ticket_set`, bevor du es importierst.',
     },
   )
   registerConnectorTools(mcp)

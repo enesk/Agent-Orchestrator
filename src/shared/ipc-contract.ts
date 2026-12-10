@@ -659,10 +659,37 @@ export const questionStatusSchema = z.enum(['open', 'answered', 'discarded', 'ex
 /** So viele Antwortvorschläge nimmt eine Frage höchstens mit — mehr liest niemand. */
 export const QUESTION_MAX_OPTIONS = 6
 
+export const questionKindSchema = z.enum(['question', 'approval'])
+
+export const approvalDecisionSchema = z.enum(['allow', 'deny'])
+
+/**
+ * Die Aktion einer Freigabe. Bisher gibt es genau eine: ein Vorhaben über die vorhandenen
+ * Tickets starten, über denselben Weg, den die Oberfläche benutzt.
+ */
+export const goalStartApprovalActionSchema = z.object({
+  type: z.literal('goal.startFromTickets'),
+  origin: z.literal('connector'),
+  projectId: z.string(),
+  title: z.string(),
+  ticketIds: z.array(z.string()),
+  epicNumber: z.number().int().nullable(),
+  selectedAgentIds: z.array(z.string()),
+  agentLabels: z.array(z.string()),
+})
+
+export const approvalResultSchema = z.object({
+  goalId: z.number().int().optional(),
+  error: z.string().optional(),
+})
+
 export const agentQuestionSchema = z.object({
   id: z.string(),
   projectId: z.string(),
-  agentId: z.string(),
+  agentId: z.string().nullable(),
+  kind: questionKindSchema,
+  action: goalStartApprovalActionSchema.nullable(),
+  actionResult: approvalResultSchema.nullable(),
   goalId: z.number().int().nullable(),
   ticketId: z.string().nullable(),
   ticketNumber: z.number().int().nullable(),
@@ -1125,6 +1152,20 @@ export const ipcContract = {
     },
     /** Verwerfen: die Frage wird geschlossen, der Lauf **nicht** wieder aufgenommen. */
     discard: { request: idSchema, response: agentQuestionSchema },
+    /**
+     * Entscheidet über eine **Freigabe** (`kind: 'approval'`) — bisher über eine Startanfrage
+     * aus dem claude.ai-Konnektor. `allow` führt die Aktion über den vorhandenen Startweg
+     * aus, `deny` schließt sie, ohne etwas zu starten.
+     *
+     * Dieser Kanal ist der einzige Weg zu einer Entscheidung, und er ist **nicht** von außen
+     * erreichbar: Der Konnektor hat keinen Zugang zu IPC, und die Fernzugriff-Brücke liegt
+     * hinter Cloudflare Access. Er steht deshalb bewusst **nicht** in
+     * `UNSUPPORTED_METHODS` — vom iPhone aus freigeben zu können ist gewollt.
+     */
+    decide: {
+      request: z.object({ id: z.string(), decision: approvalDecisionSchema }),
+      response: agentQuestionSchema,
+    },
   },
 } as const satisfies Record<string, Record<string, IpcChannelDefinition>>
 

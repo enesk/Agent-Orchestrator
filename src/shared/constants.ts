@@ -217,6 +217,21 @@ export const CONNECTOR_MCP_SEGMENT = 'mcp'
 /** Aufrufe pro Minute über den Konnektor. Darüber antwortet der Server mit 429. */
 export const CONNECTOR_RATE_LIMIT_PER_MINUTE = 30
 
+/**
+ * So viele Startanfragen dürfen gleichzeitig auf Enes' Freigabe warten. Jede weitere lehnt
+ * `request_goal_start` ab. Die Grenze ist keine Bequemlichkeit, sondern Schutz: wer den
+ * geheimen Link kennt, könnte Enes sonst mit Freigaben und Push-Meldungen zuschütten, bis er
+ * aus Gewohnheit auf „Erlauben" tippt.
+ */
+export const CONNECTOR_MAX_PENDING_START_REQUESTS = 3
+
+/**
+ * So lange wartet eine Startanfrage auf eine Entscheidung. Danach verfällt sie und startet
+ * nichts mehr. Deutlich kürzer als die sieben Tage einer Rückfrage: eine Freigabe, die Enes
+ * einen Tag lang nicht gegeben hat, soll er nicht am Wochenende versehentlich erteilen.
+ */
+export const START_REQUEST_TTL_MS = 24 * 60 * 60 * 1000
+
 /** Größe einer einzelnen Datei, die über den Konnektor an ein Ticket gehängt werden darf. */
 export const CONNECTOR_MAX_FILE_BYTES = 5 * 1024 * 1024
 

@@ -1,6 +1,12 @@
 import { getDb, nowIso } from '../connection'
 import { newId, parseStringArray, toJson } from '../utils'
-import type { AgentQuestion, QuestionStatus } from '@shared/types'
+import type {
+  AgentQuestion,
+  ApprovalResult,
+  GoalStartApprovalAction,
+  QuestionKind,
+  QuestionStatus,
+} from '@shared/types'
 
 /**
  * Rückfragen der Agenten. Row → Domänentyp wird hier gemappt, nicht im Service: die
@@ -28,6 +34,9 @@ interface QuestionRow {
   asked_at: string
   answered_at: string | null
   expires_at: string
+  kind: string
+  action: string | null
+  action_result: string | null
   ticket_number: number | null
 }
 
@@ -37,11 +46,32 @@ function toStatus(raw: string): QuestionStatus {
   return (STATUSES as readonly string[]).includes(raw) ? (raw as QuestionStatus) : 'open'
 }
 
+function toKind(raw: string): QuestionKind {
+  return raw === 'approval' ? 'approval' : 'question'
+}
+
+/**
+ * `action` und `action_result` sind JSON-Spalten. Beschädigtes JSON darf die Liste nicht
+ * sprengen — eine Freigabe ohne lesbare Aktion ist dann eben nicht ausführbar, und genau das
+ * prüft der Dienst, bevor er etwas startet.
+ */
+function parseJson<T>(raw: string | null): T | null {
+  if (raw === null || raw.trim() === '') return null
+  try {
+    return JSON.parse(raw) as T
+  } catch {
+    return null
+  }
+}
+
 function toQuestion(row: QuestionRow): AgentQuestion {
   return {
     id: row.id,
     projectId: row.project_id,
     agentId: row.agent_id,
+    kind: toKind(row.kind),
+    action: parseJson<GoalStartApprovalAction>(row.action),
+    actionResult: parseJson<ApprovalResult>(row.action_result),
     goalId: row.goal_id,
     ticketId: row.ticket_id,
     ticketNumber: row.ticket_number,
@@ -58,7 +88,10 @@ function toQuestion(row: QuestionRow): AgentQuestion {
 
 export interface CreateQuestionInput {
   projectId: string
-  agentId: string
+  /** `null` ist nur bei `kind: 'approval'` erlaubt — die Tabelle erzwingt das. */
+  agentId: string | null
+  kind?: QuestionKind
+  action?: GoalStartApprovalAction | null
   goalId?: number | null
   ticketId?: string | null
   question: string
@@ -76,8 +109,8 @@ export function createQuestion(input: CreateQuestionInput): AgentQuestion {
     .prepare(
       `INSERT INTO questions
          (id, project_id, agent_id, goal_id, ticket_id, question, context, options,
-          status, answer, asked_at, answered_at, expires_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', NULL, ?, NULL, ?)`,
+          status, answer, asked_at, answered_at, expires_at, kind, action, action_result)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', NULL, ?, NULL, ?, ?, ?, NULL)`,
     )
     .run(
       id,
@@ -90,6 +123,8 @@ export function createQuestion(input: CreateQuestionInput): AgentQuestion {
       toJson([...(input.options ?? [])]),
       askedAt,
       input.expiresAt,
+      input.kind ?? 'question',
+      input.action ? toJson(input.action) : null,
     )
 
   return getQuestion(id)!
@@ -207,4 +242,34 @@ export function listOverdueQuestions(now: string): AgentQuestion[] {
     )
     .all(now)
     .map(toQuestion)
+}
+
+// ---------------------------------------------------------------------------
+// Freigaben
+// ---------------------------------------------------------------------------
+
+/**
+ * Wie viele Freigaben gerade warten. Die Zahl ist die Obergrenze gegen eine Flut von
+ * Benachrichtigungen: wer den geheimen Link kennt, soll Enes nicht zuschütten können.
+ */
+export function countOpenApprovals(): number {
+  return (
+    getDb()
+      .prepare<[], { count: number }>(
+        "SELECT COUNT(*) AS count FROM questions WHERE kind = 'approval' AND status = 'open'",
+      )
+      .get()?.count ?? 0
+  )
+}
+
+/**
+ * Hält fest, was aus einer freigegebenen Aktion wurde — die Kennung des gestarteten
+ * Vorhabens oder der Fehler. Nur das Ergebnis wird geschrieben; der Zustand der Zeile steht
+ * schon fest, als die Entscheidung fiel.
+ */
+export function setActionResult(id: string, result: ApprovalResult): AgentQuestion | null {
+  getDb()
+    .prepare('UPDATE questions SET action_result = ? WHERE id = ?')
+    .run(toJson(result), id)
+  return getQuestion(id)
 }

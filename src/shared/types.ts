@@ -527,9 +527,53 @@ export type { AgentEffort, AgentRole, GoalStatus, TicketCategory, TicketStatus }
 
 /**
  * `open` wartet auf eine Antwort, `answered` hat eine, `discarded` hat der Nutzer verworfen
- * und `expired` ist nach sieben Tagen unbeantwortet geschlossen worden.
+ * und `expired` ist unbeantwortet geschlossen worden (Rückfragen nach sieben Tagen,
+ * Freigaben nach 24 Stunden).
  */
 export type QuestionStatus = 'open' | 'answered' | 'discarded' | 'expired'
+
+/**
+ * Was in der Zeile steht. `question` ist die Rückfrage eines Agenten aus einem wartenden
+ * Lauf (A3), `approval` eine Freigabe: etwas von außen Angefragtes, das erst geschieht, wenn
+ * Enes „Erlauben" wählt. Beide liegen in derselben Tabelle und erscheinen an derselben
+ * Stelle — unterschiedlich ist nur, was die Antwort auslöst.
+ */
+export type QuestionKind = 'question' | 'approval'
+
+/**
+ * Woher eine Freigabe stammt. Bisher gibt es genau eine Herkunft; der Typ steht hier,
+ * damit die Anzeige sie benennen kann, ohne zu raten.
+ */
+export type ApprovalOrigin = 'connector'
+
+/**
+ * Die Aktion einer Freigabe: ein Vorhaben über die vorhandenen Tickets starten. Ausgeführt
+ * wird sie über **denselben** Weg, den die Oberfläche benutzt
+ * (`goals.startFromTickets`) — eine zweite Startlogik gibt es nicht.
+ */
+export interface GoalStartApprovalAction {
+  type: 'goal.startFromTickets'
+  origin: ApprovalOrigin
+  projectId: string
+  /** Titel des Epics bzw. des Vorhabens, wie die Freigabe ihn anzeigt. */
+  title: string
+  ticketIds: string[]
+  /** Nummer des Epics, falls die Anfrage über ein Epic kam. */
+  epicNumber: number | null
+  /** Die Agentenauswahl, genau wie sie `startFromTickets` bekommt. */
+  selectedAgentIds: string[]
+  /** Lesbare Namen der gewählten Agenten — für die Anzeige der Freigabe. */
+  agentLabels: string[]
+}
+
+/** Enes' Entscheidung über eine Freigabe. Es gibt genau diese zwei Wege. */
+export type ApprovalDecision = 'allow' | 'deny'
+
+/** Was aus einer freigegebenen Aktion wurde. */
+export interface ApprovalResult {
+  goalId?: number
+  error?: string
+}
 
 /**
  * Eine Rückfrage eines Agenten. Sie ist der ganze Zustand eines wartenden Laufs: der Lauf
@@ -539,7 +583,16 @@ export type QuestionStatus = 'open' | 'answered' | 'discarded' | 'expired'
 export interface AgentQuestion {
   id: string
   projectId: string
-  agentId: string
+  /**
+   * Der fragende Agent. `null` nur bei einer Freigabe: die kommt von außen, nicht aus einem
+   * Lauf, und wird deshalb auch nicht mit einem Agenten fortgesetzt.
+   */
+  agentId: string | null
+  kind: QuestionKind
+  /** Bei `kind: 'approval'` die Aktion, die „Erlauben" ausführt; sonst `null`. */
+  action: GoalStartApprovalAction | null
+  /** Was die ausgeführte Aktion ergeben hat; sonst `null`. */
+  actionResult: ApprovalResult | null
   /** Scope des fragenden Laufs; beide `null` heißt, die Frage kam aus dem Chat. */
   goalId: number | null
   ticketId: string | null

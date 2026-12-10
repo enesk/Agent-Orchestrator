@@ -990,4 +990,33 @@ export const en: Catalog = {
   'settings.connector.lastCall': 'Last: {tool} — {outcome}, {time}',
   'settings.connector.noCalls': 'No call yet. Every call appears in the app log.',
   'settings.connector.scope': 'Tools: list projects · validate a ticket set · import a ticket set · attach a file to a ticket. You still start an initiative only here in the app.',
+
+  // --- Start-request approval (claude.ai connector) -------------------------
+  'main.approval.allow': 'Allow',
+  'main.approval.deny': 'Decline',
+  'main.notify.approval': 'A start request is waiting for your approval',
+  'main.notify.approvalBody': {
+    one: '“{title}” with {count} ticket — requested via claude.ai. Nothing runs until you allow it.',
+    other: '“{title}” with {count} tickets — requested via claude.ai. Nothing runs until you allow it.',
+  },
+  'main.push.approval.title': 'Approval needed',
+  'main.push.approval.body': {
+    one: '“{title}” ({count} ticket) wants to start — requested via claude.ai.',
+    other: '“{title}” ({count} tickets) wants to start — requested via claude.ai.',
+  },
+  'main.error.questionIsApproval': 'This is an approval, not a question. Decide it with “Allow” or “Decline”.',
+  'main.error.approvalNotAnApproval': 'This entry is not an approval.',
+  'main.error.approvalNoAction': 'This approval has no action — nothing was started.',
+  'main.error.approvalNoExecutor': 'The start path is not ready. Restart the app and try again.',
+  'questions.origin.connector': 'claude.ai connector',
+  'questions.approval.heading': 'Start request',
+  'questions.approval.hint': 'Only your “Allow” starts the initiative. Without a decision the request expires after 24 hours.',
+  'questions.approval.allow': 'Allow',
+  'questions.approval.deny': 'Decline',
+  'questions.approval.confirmTitle': 'Start the initiative?',
+  'questions.approval.confirmMessage': 'The agents begin working on the tickets right away. You can only cancel that, not undo it.',
+  'questions.approval.decided': 'Decided: {decision}',
+  'questions.approval.started': 'Initiative {id} was started.',
+  'questions.approval.failed': 'The start failed: {error}',
+  'settings.connector.scopeStart': 'claude.ai can only request an initiative — the approval shows up with the questions, and only your “Allow” starts it.',
 }

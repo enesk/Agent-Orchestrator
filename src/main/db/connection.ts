@@ -11,6 +11,8 @@ import ticketGuidelines005 from './migrations/005_ticket_guidelines.sql?raw'
 import push006 from './migrations/006_push.sql?raw'
 // 007 (usage) und 008 (schedules) entstehen parallel auf eigenen Zweigen; 009 ist A3.
 import questions009 from './migrations/009_questions.sql?raw'
+// 010–012 entstehen parallel auf eigenen Zweigen; 013 ist die Freigabe für Startanfragen.
+import startApprovals013 from './migrations/013_start_approvals.sql?raw'
 
 /**
  * Migrationen werden als Rohtext eingebettet, damit sie im gebauten Paket ohne
@@ -24,6 +26,7 @@ const MIGRATIONS: readonly { name: string; sql: string }[] = [
   { name: '005_ticket_guidelines', sql: ticketGuidelines005 },
   { name: '006_push', sql: push006 },
   { name: '009_questions', sql: questions009 },
+  { name: '013_start_approvals', sql: startApprovals013 },
 ]
 
 let db: Database.Database | null = null

@@ -94,9 +94,13 @@ export function stopRunMonitor(): void {
  */
 function onQuestionChanged(payload: IpcEventPayload<'question.changed'>): void {
   const { question } = payload
+  // Eine Freigabe gehört zu keinem Lauf: sie kommt von außen, nicht aus einem Agenten, und
+  // es wartet nichts auf sie, was hier als wartend markiert werden könnte.
+  if (question.agentId === null) return
 
   if (payload.action === 'created') {
-    const run = findAsker(question.projectId, question.agentId, question.ticketId, question.goalId)
+    const agentId = question.agentId
+    const run = findAsker(question.projectId, agentId, question.ticketId, question.goalId)
     // Ohne laufenden Lauf gibt es nichts zu markieren: die Frage steht dann nur im
     // Rückfragen-Bereich. Nach einem Neustart der App ist das der normale Fall.
     if (!run) return

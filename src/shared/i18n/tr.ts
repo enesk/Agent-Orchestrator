@@ -990,4 +990,31 @@ export const tr: Catalog = {
   'settings.connector.lastCall': 'Son: {tool} — {outcome}, {time}',
   'settings.connector.noCalls': 'Henüz çağrı yok. Her çağrı uygulamanın günlüğünde görünür.',
   'settings.connector.scope': 'Araçlar: projeleri listele · bilet setini denetle · bilet setini içe aktar · bilete dosya ekle. Bir girişimi yine yalnızca burada, uygulamada başlatırsınız.',
+
+  // --- Başlatma isteği onayı (claude.ai bağlayıcısı) ------------------------
+  'main.approval.allow': 'İzin ver',
+  'main.approval.deny': 'Reddet',
+  'main.notify.approval': 'Bir başlatma isteği onayınızı bekliyor',
+  'main.notify.approvalBody': {
+    other: '“{title}”, {count} bilet — claude.ai üzerinden istendi. İzin vermeden hiçbir şey çalışmaz.',
+  },
+  'main.push.approval.title': 'Onay gerekiyor',
+  'main.push.approval.body': {
+    other: '“{title}” ({count} bilet) başlamak istiyor — claude.ai üzerinden istendi.',
+  },
+  'main.error.questionIsApproval': 'Bu bir onay, soru değil. “İzin ver” veya “Reddet” ile karar verin.',
+  'main.error.approvalNotAnApproval': 'Bu kayıt bir onay değil.',
+  'main.error.approvalNoAction': 'Bu onayın eylemi eksik — hiçbir şey başlatılmadı.',
+  'main.error.approvalNoExecutor': 'Başlatma yolu hazır değil. Uygulamayı yeniden başlatıp tekrar deneyin.',
+  'questions.origin.connector': 'claude.ai bağlayıcısı',
+  'questions.approval.heading': 'Başlatma isteği',
+  'questions.approval.hint': 'Girişimi yalnızca sizin “İzin ver”iniz başlatır. Karar verilmezse istek 24 saat sonra geçersiz olur.',
+  'questions.approval.allow': 'İzin ver',
+  'questions.approval.deny': 'Reddet',
+  'questions.approval.confirmTitle': 'Girişim başlatılsın mı?',
+  'questions.approval.confirmMessage': 'Ajanlar biletler üzerinde hemen çalışmaya başlar. Bunu yalnızca iptal edebilirsiniz, geri alamazsınız.',
+  'questions.approval.decided': 'Karar: {decision}',
+  'questions.approval.started': '{id} numaralı girişim başlatıldı.',
+  'questions.approval.failed': 'Başlatma başarısız oldu: {error}',
+  'settings.connector.scopeStart': 'claude.ai bir girişimi yalnızca isteyebilir — onay sorularla birlikte görünür ve onu yalnızca sizin “İzin ver”iniz başlatır.',
 }

@@ -15,8 +15,8 @@ import {
   type ListQuestionsOptions,
 } from '../db/repositories/questions'
 import { isWaitingForQuestion } from '../goals/questionWaiters'
-import { emitEvent } from '../ipc/events'
 import { describeError, scopedLogger } from '../Logger'
+import { publishQuestion } from './publish'
 
 const log = scopedLogger('questions')
 
@@ -108,7 +108,7 @@ export function ask(input: AskInput): AgentQuestion {
  */
 function announce(question: AgentQuestion): void {
   try {
-    const agent = getAgent(question.agentId)
+    const agent = question.agentId === null ? null : getAgent(question.agentId)
     const ticket = question.ticketId === null ? null : getTicket(question.ticketId)
     notifyQuestion({
       agentName: agent?.name ?? mainT()('common.unknown'),
@@ -123,13 +123,7 @@ function announce(question: AgentQuestion): void {
 }
 
 function publish(question: AgentQuestion, action: 'created' | 'updated' | 'removed'): void {
-  emitEvent('question.changed', {
-    questionId: question.id,
-    projectId: question.projectId,
-    question,
-    action,
-    openCount: countOpenQuestions(),
-  })
+  publishQuestion(question, action)
 }
 
 // ---------------------------------------------------------------------------
@@ -159,6 +153,9 @@ export function get(id: string): AgentQuestion | null {
 export function answer(id: string, text: string): AgentQuestion {
   const trimmed = text.trim()
   if (!trimmed) throw new Error(mainT()('main.error.questionAnswerEmpty'))
+  // Eine Freigabe wird nicht beantwortet, sondern entschieden. Ohne diese Sperre könnte ein
+  // beliebiger Text auf dem Antwortweg eine Aktion auslösen, die niemand ausgewählt hat.
+  requireQuestionKind(id)
 
   const closed = closeQuestion(id, 'answered', clamp(trimmed, ANSWER_LIMIT))
   if (!closed) {
@@ -175,6 +172,7 @@ export function answer(id: string, text: string): AgentQuestion {
 
 /** Verwerfen: geschlossen, aber kein Lauf wird fortgesetzt. */
 export function discard(id: string): AgentQuestion {
+  requireQuestionKind(id)
   const closed = closeQuestion(id, 'discarded', null)
   if (!closed) {
     const existing = getQuestion(id)
@@ -185,6 +183,18 @@ export function discard(id: string): AgentQuestion {
   log.info('Rückfrage verworfen', { id })
   publish(closed, 'updated')
   return closed
+}
+
+/**
+ * Beide Wege dieses Dienstes gelten nur für Rückfragen. Eine Freigabe geht ausschließlich
+ * über `ApprovalService.decide` — nur dort steht, dass „Erlauben" etwas ausführt, und nur
+ * dort ist festgehalten, was.
+ */
+function requireQuestionKind(id: string): void {
+  const existing = getQuestion(id)
+  if (existing && existing.kind !== 'question') {
+    throw new Error(mainT()('main.error.questionIsApproval'))
+  }
 }
 
 /**
@@ -272,7 +282,7 @@ export function resolveScope(question: AgentQuestion): {
   agent: NonNullable<ReturnType<typeof getAgent>>
 } | null {
   const project = getProject(question.projectId)
-  const agent = getAgent(question.agentId)
+  const agent = question.agentId === null ? null : getAgent(question.agentId)
   if (!project || !agent) {
     log.warn('Frage ohne Projekt oder Agent — keine Fortsetzung', { id: question.id })
     return null

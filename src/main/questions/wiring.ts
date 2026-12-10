@@ -1,6 +1,8 @@
 import { postUserMessage, runAgent } from '../chat'
 import { mainT } from '../app/settings'
+import * as goals from '../goals'
 import { scopedLogger } from '../Logger'
+import { registerApprovalExecutor } from './ApprovalService'
 import { buildAnswerPrompt } from './prompt'
 import { registerChatResumer, resolveScope, startExpirySweeper, stopExpirySweeper } from './QuestionService'
 
@@ -39,11 +41,27 @@ export function initQuestions(): void {
     })
   })
 
+  // Was eine erteilte Freigabe ausführt. Bewusst nichts weiter als ein Aufruf des
+  // vorhandenen Startwegs: `goals.startFromTickets` ist genau die Funktion, die der
+  // „Neues Vorhaben"-Dialog der Oberfläche aufruft, mit derselben Agentenauswahl. Eine
+  // zweite Startlogik gibt es nicht — sie wäre die Stelle, an der die Absicherungen des
+  // echten Weges fehlen würden.
+  registerApprovalExecutor((action) => {
+    const goal = goals.startFromTickets({
+      projectId: action.projectId,
+      ticketIds: action.ticketIds,
+      title: action.title,
+      selectedAgentIds: action.selectedAgentIds,
+    })
+    return { goalId: goal.id }
+  })
+
   startExpirySweeper()
-  log.info('Rückfragen bereit')
+  log.info('Rückfragen und Freigaben bereit')
 }
 
 export function stopQuestions(): void {
   stopExpirySweeper()
   registerChatResumer(null)
+  registerApprovalExecutor(null)
 }

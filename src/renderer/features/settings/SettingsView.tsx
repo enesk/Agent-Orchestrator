@@ -541,6 +541,7 @@ function ConnectorSection({ enabled, port, publicUrl, onSave }: ConnectorSection
         </div>
 
         <p className="text-xs text-ink-muted">{t('settings.connector.scope')}</p>
+        <p className="text-xs text-ink-muted">{t('settings.connector.scopeStart')}</p>
 
         {status &&
           (status.lastCallAt === null ? (

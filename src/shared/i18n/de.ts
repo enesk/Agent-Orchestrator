@@ -995,6 +995,37 @@ export const de = {
   'settings.connector.lastCall': 'Zuletzt: {tool} — {outcome}, {time}',
   'settings.connector.noCalls': 'Noch kein Aufruf. Jeder Aufruf steht im Protokoll der App.',
   'settings.connector.scope': 'Werkzeuge: Projekte auflisten · Ticketset prüfen · Ticketset importieren · Datei an ein Ticket hängen. Ein Vorhaben startest du weiterhin nur hier in der App.',
+
+  // --- Freigabe von Startanfragen (claude.ai-Konnektor) ---------------------
+  // Eine Startanfrage aus einem claude.ai-Chat startet nichts. Sie erscheint hier als
+  // Freigabe, und erst „Erlauben" lässt das Vorhaben anlaufen.
+  'main.approval.allow': 'Erlauben',
+  'main.approval.deny': 'Ablehnen',
+  'main.notify.approval': 'Startanfrage wartet auf deine Freigabe',
+  'main.notify.approvalBody': {
+    one: '„{title}" mit {count} Ticket — angefragt über claude.ai. Es läuft nichts, bis du erlaubst.',
+    other: '„{title}" mit {count} Tickets — angefragt über claude.ai. Es läuft nichts, bis du erlaubst.',
+  },
+  'main.push.approval.title': 'Freigabe nötig',
+  'main.push.approval.body': {
+    one: '„{title}" ({count} Ticket) soll starten — angefragt über claude.ai.',
+    other: '„{title}" ({count} Tickets) soll starten — angefragt über claude.ai.',
+  },
+  'main.error.questionIsApproval': 'Das ist eine Freigabe, keine Rückfrage. Entscheide sie mit „Erlauben" oder „Ablehnen".',
+  'main.error.approvalNotAnApproval': 'Dieser Eintrag ist keine Freigabe.',
+  'main.error.approvalNoAction': 'Zu dieser Freigabe fehlt die Aktion — es wurde nichts gestartet.',
+  'main.error.approvalNoExecutor': 'Der Startweg ist nicht bereit. Starte die App neu und versuche es erneut.',
+  'questions.origin.connector': 'claude.ai-Konnektor',
+  'questions.approval.heading': 'Startanfrage',
+  'questions.approval.hint': 'Erst dein „Erlauben" startet das Vorhaben. Ohne Entscheidung verfällt die Anfrage nach 24 Stunden.',
+  'questions.approval.allow': 'Erlauben',
+  'questions.approval.deny': 'Ablehnen',
+  'questions.approval.confirmTitle': 'Vorhaben starten?',
+  'questions.approval.confirmMessage': 'Die Agenten beginnen sofort mit der Arbeit an den Tickets. Das lässt sich nur noch abbrechen, nicht zurücknehmen.',
+  'questions.approval.decided': 'Entschieden: {decision}',
+  'questions.approval.started': 'Vorhaben {id} wurde gestartet.',
+  'questions.approval.failed': 'Der Start ist fehlgeschlagen: {error}',
+  'settings.connector.scopeStart': 'Ein Vorhaben kann claude.ai nur anfragen — die Freigabe erscheint bei den Rückfragen, und erst dein „Erlauben" startet es.',
 } satisfies Record<string, Message>
 
 export type TranslationKey = keyof typeof de
