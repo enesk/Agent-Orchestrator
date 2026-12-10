@@ -21,6 +21,8 @@ export type PushKind =
   | 'chat.done'
   /** A3: ein Agent wartet auf eine Entscheidung des Nutzers. */
   | 'question.open'
+  /** Eine Startanfrage aus dem claude.ai-Konnektor wartet auf Enes' Freigabe. */
+  | 'approval.open'
 
 export type ActivityEvent = 'update' | 'end'
 
@@ -61,6 +63,9 @@ const INTERRUPTION: Record<PushKind, 'active' | 'passive'> = {
   // Eine Rückfrage blockiert einen Lauf, bis sie beantwortet ist — sie darf nicht still
   // ankommen.
   'question.open': 'active',
+  // Eine Freigabe ist der einzige Weg, auf dem ein von außen angefragtes Vorhaben je
+  // startet. Kommt sie still an, bleibt sie liegen.
+  'approval.open': 'active',
 }
 
 export interface AlertInput {

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { AgentQuestion, ProjectAgent } from '@shared/types'
+import type { AgentQuestion, ApprovalDecision, ProjectAgent } from '@shared/types'
 import { useFormat, useT } from '../../i18n'
 import { Badge, Button, Textarea } from '../../ui'
 import { AgentAvatar } from '../agents/AgentAvatar'
@@ -11,12 +11,19 @@ export interface QuestionCardProps {
   busy: boolean
   onAnswer: (answer: string) => void
   onDiscard: () => void
+  /** Nur bei einer Freigabe: „Erlauben" oder „Ablehnen". */
+  onDecide: (decision: ApprovalDecision) => void
 }
 
 /**
- * Eine Rückfrage mit ihrem Kontext. Bei einer Ja/Nein-Freigabe genügen die beiden
+ * Eine Rückfrage mit ihrem Kontext. Bei einer Ja/Nein-Frage genügen die beiden
  * vorgeschlagenen Knöpfe — ein Klick schickt die Antwort ab, ohne Umweg über das Textfeld.
  * Freitext bleibt immer daneben stehen.
+ *
+ * Eine **Freigabe** (`kind: 'approval'`) sieht anders aus: dort gibt es genau zwei Wege,
+ * „Erlauben" und „Ablehnen", und **kein** Freitextfeld. Was in einem Textfeld steht, wäre
+ * keine Entscheidung — und ein Vorhaben, das wegen eines missverstandenen Satzes anläuft,
+ * ist genau das, was die Freigabe verhindern soll.
  */
 export function QuestionCard({
   question,
@@ -25,13 +32,17 @@ export function QuestionCard({
   busy,
   onAnswer,
   onDiscard,
+  onDecide,
 }: QuestionCardProps) {
   const t = useT()
   const format = useFormat()
   const [draft, setDraft] = useState('')
   const open = question.status === 'open'
+  const approval = question.kind === 'approval'
 
-  const origin = question.ticketId
+  const origin = approval
+    ? t('questions.origin.connector')
+    : question.ticketId
     ? t('questions.ticket', { number: question.ticketNumber ?? 0 })
     : question.goalId !== null
       ? t('questions.goal', { id: question.goalId })
@@ -45,8 +56,10 @@ export function QuestionCard({
         )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-sm font-medium text-ink">{agent?.name ?? '—'}</span>
-            <Badge tone="neutral">{origin}</Badge>
+            <span className="text-sm font-medium text-ink">
+              {approval ? t('questions.approval.heading') : (agent?.name ?? '—')}
+            </span>
+            <Badge tone={approval ? 'warning' : 'neutral'}>{origin}</Badge>
             {projectName && <Badge tone="neutral">{projectName}</Badge>}
             {!open && (
               <Badge tone={question.status === 'answered' ? 'success' : 'warning'}>
@@ -78,11 +91,43 @@ export function QuestionCard({
 
       {!open && question.answer && (
         <p className="mt-2 text-xs text-ink-muted">
-          {t('questions.answered', { answer: question.answer })}
+          {approval
+            ? t('questions.approval.decided', { decision: question.answer })
+            : t('questions.answered', { answer: question.answer })}
         </p>
       )}
 
-      {open && (
+      {approval && question.actionResult?.goalId !== undefined && (
+        <p className="mt-1 text-xs text-ink-muted">
+          {t('questions.approval.started', { id: question.actionResult.goalId })}
+        </p>
+      )}
+      {approval && question.actionResult?.error !== undefined && (
+        <p className="mt-1 text-xs text-danger">
+          {t('questions.approval.failed', { error: question.actionResult.error })}
+        </p>
+      )}
+
+      {open && approval && (
+        <div className="mt-3 flex flex-col gap-2">
+          <p className="text-xs text-ink-muted">{t('questions.approval.hint')}</p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={busy}
+              onClick={() => onDecide('allow')}
+            >
+              {t('questions.approval.allow')}
+            </Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => onDecide('deny')}>
+              {t('questions.approval.deny')}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {open && !approval && (
         <div className="mt-3 flex flex-col gap-2">
           {question.options.length > 0 && (
             <div className="flex flex-wrap gap-1.5">

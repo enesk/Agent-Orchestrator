@@ -248,6 +248,13 @@ const NATIVE_METHODS = [
   'push.setCredentials',
   'push.clearCredentials',
   'push.pickKeyFile',
+  // Nachgetragen am 10.11.2026 mit der Auslieferung: ein Neustart der App vom Telefon aus
+  // würde genau das anrichten, was die Aktualisierung vermeiden soll.
+  'updates.restart',
+  // Nachgetragen am 10.12.2026 mit dem claude.ai-Konnektor: `connector.status` liefert die
+  // Adresse samt Geheimnis, `connector.renewSecret` wechselt es. Beides gehört an den Rechner.
+  'connector.status',
+  'connector.renewSecret',
 ] as const
 
 test('die Liste der nativen Methoden steht genau so im Drahtprotokoll', () => {

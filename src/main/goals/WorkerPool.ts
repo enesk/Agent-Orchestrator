@@ -516,9 +516,13 @@ export async function runWorkPhase(ctx: GoalContext): Promise<void> {
    * keine offen ist — dann ist das Ticket gewöhnliche Arbeit.
    */
   function markWaitingIfAsked(ticketId: string): boolean {
-    const open = listOpenQuestionsForTicket(ticketId)
+    // Nur Rückfragen lassen ein Ticket warten. Eine Freigabe hängt an keinem Ticket und
+    // hätte auch keinen fragenden Agenten, auf den die Arbeitsphase warten könnte.
+    const open = listOpenQuestionsForTicket(ticketId).filter(
+      (question) => question.agentId !== null,
+    )
     const first = open[0]
-    if (!first) return false
+    if (!first || first.agentId === null) return false
 
     waiting.add(ticketId)
     asking[ticketId] = first.agentId

@@ -209,3 +209,59 @@ export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
  * lauscht sie auf allen Netzwerkadressen, damit das Telefon im WLAN herankommt.
  */
 export const DEFAULT_REMOTE_PORT = 7331
+
+// --- claude.ai-Konnektor ----------------------------------------------------
+
+/**
+ * Eigener Port, eigener Server: Der Konnektor für claude.ai bedient **ausschließlich** den
+ * MCP-Endpunkt. Er hängt bewusst nicht an der Fernzugriff-Brücke auf {@link DEFAULT_REMOTE_PORT} —
+ * sonst wäre deren komplette API samt Vorhaben-Start über die neue, nicht durch Cloudflare
+ * Access geschützte Adresse erreichbar.
+ */
+export const DEFAULT_CONNECTOR_PORT = 7332
+
+/** Die öffentliche Adresse, hinter der der Tunnel auf diesen Port zeigt. */
+export const DEFAULT_CONNECTOR_PUBLIC_URL = 'https://mcp.eneskul.com'
+
+/** Der Pfad hinter dem Geheimnis: `https://…/<geheimnis>/mcp`. */
+export const CONNECTOR_MCP_SEGMENT = 'mcp'
+
+/** Aufrufe pro Minute über den Konnektor. Darüber antwortet der Server mit 429. */
+export const CONNECTOR_RATE_LIMIT_PER_MINUTE = 30
+
+/**
+ * So viele Startanfragen dürfen gleichzeitig auf Enes' Freigabe warten. Jede weitere lehnt
+ * `request_goal_start` ab. Die Grenze ist keine Bequemlichkeit, sondern Schutz: wer den
+ * geheimen Link kennt, könnte Enes sonst mit Freigaben und Push-Meldungen zuschütten, bis er
+ * aus Gewohnheit auf „Erlauben" tippt.
+ */
+export const CONNECTOR_MAX_PENDING_START_REQUESTS = 3
+
+/**
+ * So lange wartet eine Startanfrage auf eine Entscheidung. Danach verfällt sie und startet
+ * nichts mehr. Deutlich kürzer als die sieben Tage einer Rückfrage: eine Freigabe, die Enes
+ * einen Tag lang nicht gegeben hat, soll er nicht am Wochenende versehentlich erteilen.
+ */
+export const START_REQUEST_TTL_MS = 24 * 60 * 60 * 1000
+
+/** Größe einer einzelnen Datei, die über den Konnektor an ein Ticket gehängt werden darf. */
+export const CONNECTOR_MAX_FILE_BYTES = 5 * 1024 * 1024
+
+/**
+ * Positivliste der Endungen für Anhänge über den Konnektor. Absichtlich kürzer als
+ * {@link ATTACHMENT_EXTENSIONS}: hier kommen Dateien aus dem Internet an.
+ */
+export const CONNECTOR_ALLOWED_EXTENSIONS: readonly string[] = [
+  '.html',
+  '.htm',
+  '.css',
+  '.md',
+  '.json',
+  '.txt',
+  '.svg',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+  '.pdf',
+]

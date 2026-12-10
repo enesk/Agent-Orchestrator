@@ -3,6 +3,7 @@ import { appHandlers } from './app'
 import { attachmentsHandlers } from './attachments'
 import { chatHandlers } from './chat'
 import { claudeHandlers } from './claude'
+import { connectorHandlers } from './connector'
 import { documentsHandlers } from './documents'
 import { goalsHandlers } from './goals'
 import { logsHandlers } from './logs'
@@ -36,6 +37,7 @@ export function registerIpcHandlers(): void {
   registerDomain('app', appHandlers)
   registerDomain('attachments', attachmentsHandlers)
   registerDomain('remote', remoteHandlers)
+  registerDomain('connector', connectorHandlers)
   registerDomain('push', pushHandlers)
   registerDomain('questions', questionsHandlers)
   registerDomain('updates', updatesHandlers)

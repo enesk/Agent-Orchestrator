@@ -13,6 +13,8 @@ import push006 from './migrations/006_push.sql?raw'
 import questions009 from './migrations/009_questions.sql?raw'
 // 010 (MCP-Reichweite) und 011 (Inbox) sind auf fremden Zweigen vergeben — deshalb 012.
 import goalArchive012 from './migrations/012_goal_archive.sql?raw'
+// 013 ist die Freigabe für Startanfragen aus claude.ai.
+import startApprovals013 from './migrations/013_start_approvals.sql?raw'
 
 /**
  * Migrationen werden als Rohtext eingebettet, damit sie im gebauten Paket ohne
@@ -27,6 +29,7 @@ const MIGRATIONS: readonly { name: string; sql: string }[] = [
   { name: '006_push', sql: push006 },
   { name: '009_questions', sql: questions009 },
   { name: '012_goal_archive', sql: goalArchive012 },
+  { name: '013_start_approvals', sql: startApprovals013 },
 ]
 
 let db: Database.Database | null = null

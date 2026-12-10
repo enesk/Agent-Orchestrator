@@ -1,6 +1,6 @@
 import { formatTime } from '@shared/i18n'
 import type { IpcEventName, IpcEventPayload } from '@shared/ipc-contract'
-import type { ChatMessage, Goal, JsonObject } from '@shared/types'
+import type { AgentQuestion, ChatMessage, Goal, JsonObject } from '@shared/types'
 import { getLanguage, getSettings, mainT } from '../app/settings'
 import { getAgent } from '../db/repositories/agents'
 import { getGoal } from '../db/repositories/goals'
@@ -257,7 +257,12 @@ function onQuestionChanged(payload: IpcEventPayload<'question.changed'>): void {
   if (payload.action !== 'created') return
 
   const question = payload.question
-  const agent = getAgent(question.agentId)
+  if (question.kind === 'approval') {
+    onApprovalOpened(question)
+    return
+  }
+
+  const agent = question.agentId === null ? null : getAgent(question.agentId)
   const ticket = question.ticketId === null ? null : getTicket(question.ticketId)
   const t = mainT()
 
@@ -276,6 +281,31 @@ function onQuestionChanged(payload: IpcEventPayload<'question.changed'>): void {
     ticketNumber: ticket?.number ?? null,
     // Jede Frage ist ihr eigener Anlass — eine zweite darf die erste nicht ersetzen.
     collapseId: `question-${question.id}`,
+  })
+}
+
+/**
+ * Eine Startanfrage aus dem claude.ai-Konnektor wartet auf Enes' Freigabe. Sie läuft über
+ * denselben Schalter wie die Rückfragen (`pushTriggers.questionAsked`): beides ist „jemand
+ * braucht eine Entscheidung von mir", und ein zweiter Schalter daneben hieße nur, dass einer
+ * von beiden irgendwann falsch steht.
+ */
+function onApprovalOpened(request: AgentQuestion): void {
+  const t = mainT()
+  const action = request.action
+  void alert({
+    kind: 'approval.open',
+    title: t('main.push.approval.title'),
+    body: shorten(
+      t('main.push.approval.body', {
+        title: action?.title ?? request.question,
+        count: action?.ticketIds.length ?? 0,
+      }),
+    ),
+    projectId: request.projectId,
+    goalId: null,
+    ticketNumber: null,
+    collapseId: `approval-${request.id}`,
   })
 }
 

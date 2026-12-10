@@ -72,3 +72,23 @@ function shorten(text: string): string {
   if (collapsed.length <= MAX_BODY_LENGTH) return collapsed
   return `${collapsed.slice(0, MAX_BODY_LENGTH - 1).trimEnd()}…`
 }
+
+export interface NotifyApprovalInput {
+  title: string
+  ticketCount: number
+}
+
+/**
+ * Eine Startanfrage wartet auf Enes' Freigabe. Wie die Rückfrage **auch dann**, wenn das
+ * Fenster vorne ist: diese Meldung ist der einzige Grund, warum ein Vorhaben aus einem
+ * claude.ai-Chat überhaupt angefragt werden darf. Bliebe sie unbemerkt, wäre entweder die
+ * Freigabe wertlos oder die Anfrage vergessen.
+ */
+export function notifyApproval(input: NotifyApprovalInput): void {
+  const t = mainT()
+  notify({
+    title: t('main.notify.approval'),
+    body: shorten(t('main.notify.approvalBody', { title: input.title, count: input.ticketCount })),
+    whenFocused: true,
+  })
+}

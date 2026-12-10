@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { AgentQuestion, QuestionStatus } from '@shared/types'
+import type { AgentQuestion, ApprovalDecision, QuestionStatus } from '@shared/types'
 import { toErrorMessage } from './errorMessage'
 
 /**
@@ -22,6 +22,8 @@ interface QuestionState {
   setProject: (projectId: string | null) => Promise<void>
   answer: (id: string, answer: string) => Promise<void>
   discard: (id: string) => Promise<void>
+  /** Entscheidung über eine Freigabe — „Erlauben" startet, „Ablehnen" schließt sie. */
+  decide: (id: string, decision: ApprovalDecision) => Promise<void>
   /** Zähler und Liste aktuell halten — einmal beim Start der App aufgerufen. */
   subscribe: () => () => void
 }
@@ -71,6 +73,11 @@ export const useQuestionStore = create<QuestionState>((set, get) => ({
 
   discard: async (id) => {
     const updated = await window.api.questions.discard({ id })
+    apply(set, get, updated)
+  },
+
+  decide: async (id, decision) => {
+    const updated = await window.api.questions.decide({ id, decision })
     apply(set, get, updated)
   },
 

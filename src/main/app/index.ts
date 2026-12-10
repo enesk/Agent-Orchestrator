@@ -7,6 +7,10 @@ import { initChatEngine } from '../chat'
 import { resumeInterrupted, shutdown as shutdownGoals } from '../goals'
 import { getCachedClaudeStatus, listRuns, refreshClaudeStatus } from '../claude'
 import { registerIpcHandlers } from '../ipc'
+import {
+  applySettings as applyConnectorSettings,
+  stop as stopConnector,
+} from '../connector'
 import { startRunMonitor, stopRunMonitor } from '../runs'
 import { releaseAll, start as startMcpServer, stop as stopMcpServer } from '../mcp'
 import { applySettings as applyPushSettings, stop as stopPush } from '../push'
@@ -105,6 +109,9 @@ async function bootstrap(): Promise<void> {
   // Dasselbe für den APNs-Versand: ausgeschaltet hängt kein Zuhörer am Ereignisstrom.
   void applyPushSettings()
 
+  // Und für den claude.ai-Konnektor: ausgeschaltet lauscht auf seinem Port nichts.
+  void applyConnectorSettings()
+
   // Der Autostart-Eintrag wird bei jedem Start mit der Einstellung abgeglichen — sonst
   // bliebe ein in den Systemeinstellungen entfernter Eintrag für immer weg.
   applyLoginItem()
@@ -128,6 +135,7 @@ app.on('before-quit', () => {
   releaseAll()
   void stopMcpServer()
   void stopRemote()
+  void stopConnector()
   void stopPush()
 })
 

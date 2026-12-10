@@ -29,6 +29,7 @@ export function QuestionsView() {
   const setProject = useQuestionStore((state) => state.setProject)
   const answer = useQuestionStore((state) => state.answer)
   const discard = useQuestionStore((state) => state.discard)
+  const decide = useQuestionStore((state) => state.decide)
 
   const allAgents = useAgentStore((state) => state.allAgents)
   const loadAllAgents = useAgentStore((state) => state.loadAll)
@@ -73,6 +74,23 @@ export function QuestionsView() {
     })
     if (!confirmed) return
     await run(id, () => discard(id))
+  }
+
+  /**
+   * „Erlauben" startet ein Vorhaben — das wird nicht aus Versehen angeklickt. „Ablehnen"
+   * braucht keine Rückfrage: es passiert nichts, und die Anfrage lässt sich jederzeit neu
+   * stellen.
+   */
+  async function onDecide(id: string, decision: 'allow' | 'deny'): Promise<void> {
+    if (decision === 'allow') {
+      const confirmed = await confirm({
+        title: t('questions.approval.confirmTitle'),
+        message: t('questions.approval.confirmMessage'),
+        confirmLabel: t('questions.approval.allow'),
+      })
+      if (!confirmed) return
+    }
+    await run(id, () => decide(id, decision))
   }
 
   const filters: { value: QuestionStatus | null; label: string }[] = [
@@ -133,11 +151,12 @@ export function QuestionsView() {
             <QuestionCard
               key={question.id}
               question={question}
-              agent={agentById.get(question.agentId) ?? null}
+              agent={question.agentId === null ? null : (agentById.get(question.agentId) ?? null)}
               projectName={projectById.get(question.projectId)?.name ?? null}
               busy={busyId === question.id}
               onAnswer={(text) => void run(question.id, () => answer(question.id, text))}
               onDiscard={() => void onDiscard(question.id)}
+              onDecide={(decision) => void onDecide(question.id, decision)}
             />
           ))}
         </div>

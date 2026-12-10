@@ -8,4 +8,7 @@ export const questionsHandlers: DomainHandlers<'questions'> = {
   openCount: ({ projectId }) => ({ count: questions.openCount(projectId) }),
   answer: ({ id, answer }) => questions.answer(id, answer),
   discard: ({ id }) => questions.discard(id),
+  // Die Entscheidung über eine Freigabe. Sie kommt entweder aus dem Fenster oder über die
+  // Fernzugriff-Brücke hinter Cloudflare Access — der Konnektor erreicht IPC nicht.
+  decide: ({ id, decision }) => questions.decide(id, decision),
 }

@@ -3,6 +3,7 @@ import { getSettings, mainT, saveSettings } from '../app/settings'
 import { refreshTray } from '../app/tray'
 import { getMainWindow } from '../app/window'
 import { refreshClaudeStatus } from '../claude'
+import { applySettings as applyConnectorSettings } from '../connector'
 import { applySettings as applyPushSettings } from '../push'
 import { applySettings as applyRemoteSettings } from '../remote'
 import { applyLoginItem } from '../updater'
@@ -24,6 +25,15 @@ export const settingsHandlers: DomainHandlers<'settings'> = {
       settings.webuiPath !== previous.webuiPath
     ) {
       void applyRemoteSettings()
+    }
+
+    // Dasselbe für den claude.ai-Konnektor: aus heißt Port zu, an heißt Server läuft.
+    if (
+      settings.connectorEnabled !== previous.connectorEnabled ||
+      settings.connectorPort !== previous.connectorPort ||
+      settings.connectorPublicUrl !== previous.connectorPublicUrl
+    ) {
+      void applyConnectorSettings()
     }
 
     // An und aus wirkt sofort. Die Anlässe brauchen keinen Anstoß — der Zuhörer liest sie bei
