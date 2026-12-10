@@ -8,5 +8,10 @@ export const goalsHandlers: DomainHandlers<'goals'> = {
   startFromTickets: (input) => goals.startFromTickets(input),
   cancel: ({ id }) => goals.cancel(id),
   retry: ({ id }) => goals.retry(id),
+  listArchived: ({ projectId }) => goals.listArchived(projectId),
+  archivedTickets: ({ goalId }) => goals.archivedTickets(goalId),
+  archive: ({ id }) => goals.archive(id),
+  unarchive: ({ id }) => goals.unarchive(id),
+  purge: ({ id }) => goals.purge(id),
   log: ({ goalId, limit }) => goals.logEntries(goalId, limit),
 }

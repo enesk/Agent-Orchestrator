@@ -250,6 +250,24 @@ export interface Goal {
   createdAt: string
   updatedAt: string
   completedAt: string | null
+  /**
+   * Gesetzt heißt: weggeräumt. Das Vorhaben steht nicht mehr in der aktiven Liste und seine
+   * Tickets nicht mehr auf dem Board, bleibt aber im Archiv lesbar, bis der Nutzer es dort
+   * löscht. Bewusst getrennt von `status` — siehe Migration 012.
+   */
+  archivedAt: string | null
+}
+
+/** Ein archiviertes Vorhaben mit den Zahlen, die die Archivliste zeigt. */
+export interface ArchivedGoal {
+  goal: Goal
+  ticketCount: number
+  doneCount: number
+  /** Tickets, die beim Archivieren offen geblieben sind — bei Auto-Archivierung immer 0. */
+  openCount: number
+  /** Dateien unter `userData/attachments`, die ein Löschen mitnehmen würde. */
+  attachmentCount: number
+  commentCount: number
 }
 
 export type GoalLogStatus = 'running' | 'success' | 'failed'

@@ -74,6 +74,13 @@ export interface ListTicketsFilter {
   category?: TicketCategory
   assignedAgentId?: string | null
   goalId?: number | null
+  /**
+   * Blendet Tickets aus, deren Vorhaben archiviert ist — das ist die Sicht der Oberfläche.
+   * Tickets ohne Vorhaben sind nie betroffen; sie gehören niemandem, der sie wegräumen
+   * könnte. Die Engine und die MCP-Werkzeuge setzen das nicht: Wer ein Vorhaben
+   * wiederherstellt oder abarbeitet, muss dessen Tickets sehen.
+   */
+  excludeArchivedGoals?: boolean
 }
 
 export function listTickets(filter: ListTicketsFilter): Ticket[] {
@@ -105,11 +112,32 @@ export function listTickets(filter: ListTicketsFilter): Ticket[] {
     }
   }
 
+  if (filter.excludeArchivedGoals) {
+    conditions.push(
+      `(goal_id IS NULL OR NOT EXISTS (
+          SELECT 1 FROM goals g WHERE g.id = tickets.goal_id AND g.archived_at IS NOT NULL
+        ))`,
+    )
+  }
+
   return getDb()
     .prepare<unknown[], TicketRow>(
       `SELECT * FROM tickets WHERE ${conditions.join(' AND ')} ORDER BY sort_order, number`,
     )
     .all(...values)
+    .map(toTicket)
+}
+
+/**
+ * Die Tickets eines Vorhabens, ohne Projekt-ID und ohne Archivfilter. Das Archiv und das
+ * endgültige Löschen brauchen genau diese Menge — dort ist das Vorhaben ja archiviert.
+ */
+export function listTicketsForGoal(goalId: number): Ticket[] {
+  return getDb()
+    .prepare<[number], TicketRow>(
+      'SELECT * FROM tickets WHERE goal_id = ? ORDER BY sort_order, number',
+    )
+    .all(goalId)
     .map(toTicket)
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { GoalStatus } from '@shared/constants'
+import { ACTIVE_GOAL_STATUSES, type GoalStatus } from '@shared/constants'
 import type { TranslationKey, Translator } from '@shared/i18n'
 import type { Goal, JsonObject, Ticket } from '@shared/types'
 import type { BadgeTone } from '../../ui'
@@ -68,10 +68,8 @@ export function goalStatusTone(status: GoalStatus): BadgeTone {
   return STATUS_TONES[status]
 }
 
-const ACTIVE_STATUSES: readonly GoalStatus[] = ['pending', 'planning', 'in_progress', 'reviewing']
-
 export function isGoalActive(goal: Goal): boolean {
-  return ACTIVE_STATUSES.includes(goal.status)
+  return ACTIVE_GOAL_STATUSES.includes(goal.status)
 }
 
 /** Ein Rate-Limit ist keine Störung, sondern eine Pause — die UI meldet sie ruhig. */

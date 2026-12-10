@@ -44,6 +44,7 @@ export function GoalProgress({
   const format = useFormat()
   const cancel = useGoalStore((state) => state.cancel)
   const retry = useGoalStore((state) => state.retry)
+  const archive = useGoalStore((state) => state.archive)
   const selectDocument = useDocumentStore((state) => state.select)
   const activity = useGoalStore((state) => state.activity[goal.id] ?? EMPTY_ACTIVITY)
   const setActiveSection = useUiStore((state) => state.setActiveSection)
@@ -73,6 +74,28 @@ export function GoalProgress({
     } finally {
       setBusy(false)
     }
+  }
+
+  /**
+   * Wegräumen von Hand. Nötig, weil die automatische Archivierung ein Vorhaben mit
+   * liegengebliebenen Tickets bewusst stehen lässt: Hier entscheidet der Nutzer, dass er
+   * es trotzdem nicht mehr sehen will — nach einer Rückfrage, die die offenen Tickets nennt.
+   */
+  function archiveGoal(): void {
+    const open = counts ? counts.total - counts.done : 0
+    const ask =
+      open > 0
+        ? confirm({
+            title: t('goals.progress.archive.title'),
+            message: t('goals.progress.archive.openMessage', { count: open }),
+            confirmLabel: t('goals.progress.archive.confirm'),
+            danger: false,
+          })
+        : Promise.resolve(true)
+
+    void ask.then((confirmed) => {
+      if (confirmed) void run(() => archive(goal.id))
+    })
   }
 
   function openSpec(): void {
@@ -118,6 +141,11 @@ export function GoalProgress({
                 onClick={() => void run(() => retry(goal.id))}
               >
                 {t('common.retry')}
+              </Button>
+            )}
+            {!active && !goal.archivedAt && (
+              <Button size="sm" disabled={busy} onClick={archiveGoal}>
+                {t('goals.progress.archive.action')}
               </Button>
             )}
             {active && (

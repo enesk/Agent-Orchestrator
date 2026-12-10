@@ -15,6 +15,7 @@ import * as projects from '../projects/ProjectService'
 import * as tickets from '../tickets/TicketService'
 import { emitEvent } from '../ipc/events'
 import { describeError, scopedLogger } from '../Logger'
+import { archiveStampOnFinish } from './archive'
 import { createGoalContext, emitGoalChanged, transition, type GoalContext } from './context'
 import { runSpecPhase } from './phases/spec'
 import { runTicketsPhase } from './phases/tickets'
@@ -285,11 +286,19 @@ function finish(ctx: GoalContext): void {
    */
   const open = all.length - done
 
+  /**
+   * Fertig heißt weggeräumt — aber nur, wenn wirklich nichts liegengeblieben ist. Genau
+   * dieselbe Zahl entscheidet unten über die Schlusszeile: Wo „N liegengeblieben" steht,
+   * bleibt das Vorhaben auf dem Board, damit die offene Arbeit sichtbar bleibt.
+   */
+  const archivedAt = archiveStampOnFinish(open)
+
   const goal = withTransaction(() =>
     updateGoal(ctx.goalId, {
       phase: 'done',
       status: 'done',
       completedAt: nowIso(),
+      archivedAt,
       errorType: null,
       errorMessage: null,
       checkpoint: { ...checkpointOf(ctx.goal()), phase: 'done', activeTickets: [], resumeAt: null },
@@ -304,7 +313,12 @@ function finish(ctx: GoalContext): void {
     phase: 'done',
     status: open === 0 ? 'success' : 'failed',
   })
-  log.info('Vorhaben abgeschlossen', { goalId: ctx.goalId, done, open })
+  log.info('Vorhaben abgeschlossen', {
+    goalId: ctx.goalId,
+    done,
+    open,
+    archived: archivedAt !== null,
+  })
 }
 
 function markCancelled(goalId: number): Goal {

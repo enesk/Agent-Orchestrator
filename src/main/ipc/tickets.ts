@@ -2,7 +2,12 @@ import * as tickets from '../tickets/TicketService'
 import type { DomainHandlers } from './registry'
 
 export const ticketsHandlers: DomainHandlers<'tickets'> = {
-  list: (filter) => tickets.list(filter),
+  /**
+   * Die Sicht der Oberfläche: Tickets archivierter Vorhaben sind weggeräumt. Der Filter
+   * sitzt hier und nicht im Service, damit die Engine und die MCP-Werkzeuge, die dieselbe
+   * Funktion aufrufen, weiterhin alles sehen.
+   */
+  list: (filter) => tickets.list({ ...filter, excludeArchivedGoals: true }),
   get: ({ id }) => tickets.get(id),
   create: (input) => tickets.create(input),
   update: ({ id, patch }) => tickets.update(id, patch),

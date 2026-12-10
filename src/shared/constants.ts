@@ -134,6 +134,18 @@ export type GoalStatus =
   | 'cancelled'
   | 'failed'
 
+/**
+ * Ein Vorhaben in einem dieser Zustände arbeitet noch. Steht hier, weil beide Seiten
+ * dieselbe Antwort brauchen: Die Oberfläche blendet daran ihre Knöpfe aus, und das
+ * Archiv weist ein laufendes Vorhaben ab.
+ */
+export const ACTIVE_GOAL_STATUSES: readonly GoalStatus[] = [
+  'pending',
+  'planning',
+  'in_progress',
+  'reviewing',
+]
+
 export const GOAL_STATUS_LABELS: Record<GoalStatus, string> = {
   pending: 'Wartet',
   planning: 'Planung',
