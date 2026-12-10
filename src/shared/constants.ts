@@ -8,7 +8,7 @@ export const WINDOW_MIN_HEIGHT = 680
 /** Hintergrundfarbe des Fensters, muss zur Tailwind-Farbe `base` passen. */
 export const WINDOW_BACKGROUND = '#0b0b0d'
 
-export type AgentModelGroup = 'Opus' | 'Sonnet' | 'Haiku'
+export type AgentModelGroup = 'Fable' | 'Opus' | 'Sonnet' | 'Haiku'
 
 export interface AgentModelOption {
   value: string
@@ -17,6 +17,7 @@ export interface AgentModelOption {
 }
 
 export const AGENT_MODELS: readonly AgentModelOption[] = [
+  { value: 'claude-fable-5-2', label: 'Fable 5.2', group: 'Fable' },
   { value: 'claude-opus-5-5', label: 'Opus 5.5', group: 'Opus' },
   { value: 'claude-opus-5', label: 'Opus 5', group: 'Opus' },
   { value: 'claude-sonnet-5-5', label: 'Sonnet 5.5', group: 'Sonnet' },
