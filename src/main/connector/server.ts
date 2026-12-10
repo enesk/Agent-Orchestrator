@@ -274,6 +274,10 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
+    // Das SDK begrenzt den Körper selbst auf 4 MiB. Base64 von 5 MB ist größer als das —
+    // ohne diese Angabe wäre das Größenlimit für Anhänge in Wahrheit der Wert des SDK,
+    // und zwar als Transportfehler statt als lesbare Ablehnung des Werkzeugs.
+    maxRequestBodySize: MAX_BODY_BYTES,
   })
 
   response.on('close', () => {

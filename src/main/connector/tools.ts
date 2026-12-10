@@ -214,7 +214,8 @@ export function registerConnectorTools(server: McpServer): void {
 
       lines.push(
         plan.guidelines
-          ? `Vorgaben-Dokument: „${plan.guidelines.title}" aus ${plan.guidelines.sectionKeys.length} meta-Abschnitten`
+          ? `Vorgaben-Dokument: „${plan.guidelines.title}" aus ${plan.guidelines.sectionKeys.length} ` +
+            `meta-${plan.guidelines.sectionKeys.length === 1 ? 'Abschnitt' : 'Abschnitten'}`
           : 'Vorgaben-Dokument: keines (meta enthält nur die bekannten Schlüssel)',
       )
 
@@ -237,7 +238,8 @@ export function registerConnectorTools(server: McpServer): void {
 
       lines.push('')
       lines.push(
-        `Stufen: ${schedule.depth} (tiefste Kette), gleichzeitig startbar höchstens ${schedule.widest} Tickets`,
+        `Stufen: ${schedule.depth} (tiefste Kette), gleichzeitig startbar höchstens ` +
+          `${schedule.widest} ${schedule.widest === 1 ? 'Ticket' : 'Tickets'}`,
       )
       for (const stage of schedule.stages) {
         lines.push(`  Stufe ${stage.stage}: ${stage.externalIds.join(', ')}`)
@@ -451,9 +453,11 @@ export function registerConnectorTools(server: McpServer): void {
         return fail(decoded.error)
       }
       if (decoded.data.byteLength > CONNECTOR_MAX_FILE_BYTES) {
+        // Byte-genau: bei knappem Überschreiten wären zwei gerundete Werte gleich, und die
+        // Meldung läse sich als „5 MB ist größer als 5 MB".
         const message =
-          `Die Datei ist ${formatBytes(decoded.data.byteLength)} groß — erlaubt sind ` +
-          `${formatBytes(CONNECTOR_MAX_FILE_BYTES)}.`
+          `Die Datei ist ${decoded.data.byteLength} Byte groß — erlaubt sind ` +
+          `${CONNECTOR_MAX_FILE_BYTES} Byte (${formatBytes(CONNECTOR_MAX_FILE_BYTES)}).`
         recordCall('attach_file', found.project.name, 'abgelehnt', message)
         return fail(message)
       }
