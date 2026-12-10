@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import type { IpcRequest } from '@shared/ipc-contract'
-import type { Goal, GoalLogEntry } from '@shared/types'
+import type { ArchivedGoal, Goal, GoalLogEntry, Ticket } from '@shared/types'
 import { toErrorMessage } from './errorMessage'
+import { useTicketStore } from './ticketStore'
 
 /** So viele Protokollzeilen werden beim Öffnen eines Vorhabens nachgeladen. */
 const LOG_LIMIT = 500
@@ -24,9 +25,15 @@ interface GoalState {
   activity: Record<number, Record<string, GoalActivity>>
   /** Tickets, die das Board für ein neues Vorhaben vorgemerkt hat. */
   draftTicketIds: string[]
+  /** Das Archiv des Projekts, zuletzt archiviertes Vorhaben zuerst. */
+  archived: ArchivedGoal[]
+  /** Die Tickets je archiviertem Vorhaben — nachgeladen, wenn es aufgeklappt wird. */
+  archivedTickets: Record<number, Ticket[]>
   loading: boolean
+  archiveLoading: boolean
   logLoading: boolean
   error: string | null
+  archiveError: string | null
   logError: string | null
 
   load: (projectId: string | null) => Promise<void>
@@ -35,6 +42,11 @@ interface GoalState {
   startFromTickets: (input: IpcRequest<'goals', 'startFromTickets'>) => Promise<Goal>
   cancel: (goalId: number) => Promise<void>
   retry: (goalId: number) => Promise<void>
+  loadArchive: (projectId: string | null) => Promise<void>
+  loadArchivedTickets: (goalId: number) => Promise<void>
+  archive: (goalId: number) => Promise<void>
+  unarchive: (goalId: number) => Promise<void>
+  purge: (goalId: number) => Promise<void>
   setDraftTickets: (ticketIds: string[]) => void
   subscribe: () => () => void
 }
@@ -58,9 +70,13 @@ export const useGoalStore = create<GoalState>((set, get) => ({
   logs: {},
   activity: {},
   draftTicketIds: [],
+  archived: [],
+  archivedTickets: {},
   loading: false,
+  archiveLoading: false,
   logLoading: false,
   error: null,
+  archiveError: null,
   logError: null,
 
   load: async (projectId) => {
@@ -73,6 +89,9 @@ export const useGoalStore = create<GoalState>((set, get) => ({
       activity: {},
       selectedId: null,
       logError: null,
+      archived: [],
+      archivedTickets: {},
+      archiveError: null,
     })
     if (!projectId) {
       set({ loading: false })
@@ -127,6 +146,81 @@ export const useGoalStore = create<GoalState>((set, get) => ({
     await get().select(goal.id)
   },
 
+  loadArchive: async (projectId) => {
+    if (!projectId) {
+      set({ archived: [], archivedTickets: {}, archiveLoading: false, archiveError: null })
+      return
+    }
+    set({ archiveLoading: true, archiveError: null })
+    try {
+      const archived = await window.api.goals.listArchived({ projectId })
+      if (get().projectId !== projectId) return
+      set({ archived, archiveLoading: false })
+    } catch (error) {
+      if (get().projectId !== projectId) return
+      set({ archived: [], archiveLoading: false, archiveError: toErrorMessage(error) })
+    }
+  },
+
+  /** Beim Aufklappen eines Archiveintrags — `tickets.list` blendet genau diese Tickets aus. */
+  loadArchivedTickets: async (goalId) => {
+    if (get().archivedTickets[goalId]) return
+    try {
+      const tickets = await window.api.goals.archivedTickets({ goalId })
+      set({ archivedTickets: { ...get().archivedTickets, [goalId]: tickets } })
+    } catch (error) {
+      set({ archiveError: toErrorMessage(error) })
+    }
+  },
+
+  /**
+   * Räumt ein Vorhaben weg. Die Tickets verlassen das Board über `goal.changed`, dort hört
+   * der Ticket-Store mit — hier wird nur das Archiv nachgezogen.
+   */
+  archive: async (goalId) => {
+    const goal = await window.api.goals.archive({ id: goalId })
+    set({
+      goals: get().goals.filter((entry) => entry.id !== goal.id),
+      selectedId: get().selectedId === goal.id ? null : get().selectedId,
+      error: null,
+    })
+    await get().loadArchive(goal.projectId)
+  },
+
+  /**
+   * Holt ein Vorhaben zurück. Die Ticketliste wird hier ausdrücklich neu geladen: Ein
+   * Ereignis „nicht mehr archiviert" wäre für das Board nicht von jedem anderen
+   * Vorhaben-Update zu unterscheiden.
+   */
+  unarchive: async (goalId) => {
+    const goal = await window.api.goals.unarchive({ id: goalId })
+    const archivedTickets = { ...get().archivedTickets }
+    delete archivedTickets[goalId]
+    set({
+      goals: mergeGoal(get().goals, goal),
+      archived: get().archived.filter((entry) => entry.goal.id !== goalId),
+      archivedTickets,
+      error: null,
+    })
+    const tickets = useTicketStore.getState()
+    if (tickets.projectId === goal.projectId) await tickets.load(goal.projectId)
+  },
+
+  /** Endgültig löschen. Die Tickets meldet der Hauptprozess als entfernt. */
+  purge: async (goalId) => {
+    await window.api.goals.purge({ id: goalId })
+    const archivedTickets = { ...get().archivedTickets }
+    delete archivedTickets[goalId]
+    const logs = { ...get().logs }
+    delete logs[goalId]
+    set({
+      archived: get().archived.filter((entry) => entry.goal.id !== goalId),
+      archivedTickets,
+      logs,
+      archiveError: null,
+    })
+  },
+
   setDraftTickets: (draftTicketIds) => set({ draftTicketIds }),
 
   subscribe: () => {
@@ -145,6 +239,17 @@ export const useGoalStore = create<GoalState>((set, get) => ({
           activity,
           selectedId: state.selectedId === payload.goalId ? null : state.selectedId,
         })
+        return
+      }
+
+      // Ein archiviertes Vorhaben gehört ins Archiv und in keine aktive Liste — auch
+      // dann, wenn die Engine es gerade selbst weggeräumt hat.
+      if (payload.goal.archivedAt) {
+        set({
+          goals: state.goals.filter((goal) => goal.id !== payload.goalId),
+          selectedId: state.selectedId === payload.goalId ? null : state.selectedId,
+        })
+        void get().loadArchive(state.projectId)
         return
       }
 

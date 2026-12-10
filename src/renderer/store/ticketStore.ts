@@ -244,8 +244,8 @@ export const useTicketStore = create<TicketState>((set, get) => ({
     }
   },
 
-  subscribe: () =>
-    window.api.on('ticket.changed', (payload) => {
+  subscribe: () => {
+    const offTicket = window.api.on('ticket.changed', (payload) => {
       const state = get()
       if (payload.projectId !== state.projectId) return
 
@@ -269,7 +269,36 @@ export const useTicketStore = create<TicketState>((set, get) => ({
         .catch(() => {
           /* Ein verlorenes Einzel-Update darf das Board nicht in den Fehlerzustand kippen. */
         })
-    }),
+    })
+
+    /**
+     * Wird ein Vorhaben archiviert — von Hand oder von der Engine, wenn sie es fertig
+     * abschließt —, verschwinden seine Tickets ohne Neuladen vom Board. Das läuft über
+     * `goal.changed`, den Weg, auf dem die Oberfläche Vorhaben ohnehin verfolgt: Ein
+     * Archivwechsel löscht kein Ticket, er ändert nur, ob das Board es zeigt. Ein
+     * erfundenes „removed" wäre eine Lüge über den Datenbestand.
+     *
+     * Nur das Archivieren läuft über dieses Ereignis. Das Wiederherstellen lädt die Liste
+     * in `goalStore.unarchive` neu — ein „nicht archiviert" allein wäre kein Anlass dazu,
+     * sonst würde jeder Checkpoint eines laufenden Vorhabens das Board neu laden.
+     */
+    const offGoal = window.api.on('goal.changed', (payload) => {
+      const state = get()
+      if (payload.projectId !== state.projectId || !payload.goal) return
+
+      if (!payload.goal.archivedAt) return
+
+      const archived = state.tickets
+        .filter((ticket) => ticket.goalId === payload.goalId)
+        .map((ticket) => ticket.id)
+      if (archived.length > 0) set(dropTickets(state, archived))
+    })
+
+    return () => {
+      offTicket()
+      offGoal()
+    }
+  },
 }))
 
 /**

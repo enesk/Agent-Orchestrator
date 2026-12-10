@@ -20,6 +20,7 @@ interface GoalRow {
   created_at: string
   updated_at: string
   completed_at: string | null
+  archived_at: string | null
 }
 
 interface GoalLogRow {
@@ -51,6 +52,7 @@ function toGoal(row: GoalRow): Goal {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     completedAt: row.completed_at,
+    archivedAt: row.archived_at,
   }
 }
 
@@ -67,11 +69,78 @@ function toLogEntry(row: GoalLogRow): GoalLogEntry {
   }
 }
 
+/**
+ * Die aktive Liste eines Projekts. Archivierte Vorhaben fehlen hier bewusst — sie stehen im
+ * Archiv und nirgends sonst, sonst wäre das Wegräumen wirkungslos.
+ */
 export function listGoals(projectId: string): Goal[] {
   return getDb()
-    .prepare<[string], GoalRow>('SELECT * FROM goals WHERE project_id = ? ORDER BY id DESC')
+    .prepare<[string], GoalRow>(
+      'SELECT * FROM goals WHERE project_id = ? AND archived_at IS NULL ORDER BY id DESC',
+    )
     .all(projectId)
     .map(toGoal)
+}
+
+/** Das Archiv eines Projekts, zuletzt archiviertes Vorhaben zuerst. */
+export function listArchivedGoals(projectId: string): Goal[] {
+  return getDb()
+    .prepare<[string], GoalRow>(
+      `SELECT * FROM goals
+        WHERE project_id = ? AND archived_at IS NOT NULL
+        ORDER BY archived_at DESC, id DESC`,
+    )
+    .all(projectId)
+    .map(toGoal)
+}
+
+/** Je Spalte eine Zahl, die das Archiv anzeigt oder im Löschdialog nennt. */
+export interface GoalContentCounts {
+  ticketCount: number
+  doneCount: number
+  attachmentCount: number
+  commentCount: number
+}
+
+interface GoalContentCountsRow extends GoalContentCounts {
+  goal_id: number
+}
+
+/**
+ * Was an den archivierten Vorhaben eines Projekts hängt — in einer Abfrage, nicht in einer
+ * je Vorhaben. Die Anhänge werden genauso gezählt, wie `detachTicketAttachments` sie später
+ * löscht (`message_id IS NULL`): Eine Datei, die auch an einer Chatnachricht hängt, bleibt
+ * liegen und darf im Löschdialog nicht mitgezählt werden.
+ */
+export function countArchivedGoalContents(projectId: string): Map<number, GoalContentCounts> {
+  const rows = getDb()
+    .prepare<[string], GoalContentCountsRow>(
+      `SELECT g.id AS goal_id,
+              (SELECT COUNT(*) FROM tickets t WHERE t.goal_id = g.id) AS ticketCount,
+              (SELECT COUNT(*) FROM tickets t
+                 WHERE t.goal_id = g.id AND t.status = 'done') AS doneCount,
+              (SELECT COUNT(*) FROM attachments a
+                 JOIN tickets t ON t.id = a.ticket_id
+                WHERE a.message_id IS NULL AND t.goal_id = g.id) AS attachmentCount,
+              (SELECT COUNT(*) FROM ticket_comments c
+                 JOIN tickets t ON t.id = c.ticket_id
+                WHERE t.goal_id = g.id) AS commentCount
+         FROM goals g
+        WHERE g.project_id = ? AND g.archived_at IS NOT NULL`,
+    )
+    .all(projectId)
+
+  return new Map(
+    rows.map((row) => [
+      row.goal_id,
+      {
+        ticketCount: row.ticketCount,
+        doneCount: row.doneCount,
+        attachmentCount: row.attachmentCount,
+        commentCount: row.commentCount,
+      },
+    ]),
+  )
 }
 
 export function getGoal(id: number): Goal | null {
@@ -139,6 +208,7 @@ export interface UpdateGoalInput {
   errorType?: string | null
   errorMessage?: string | null
   completedAt?: string | null
+  archivedAt?: string | null
 }
 
 export function updateGoal(id: number, patch: UpdateGoalInput): Goal {
@@ -157,6 +227,7 @@ export function updateGoal(id: number, patch: UpdateGoalInput): Goal {
     error_type: patch.errorType,
     error_message: patch.errorMessage,
     completed_at: patch.completedAt,
+    archived_at: patch.archivedAt,
   })
   if (clause) {
     getDb()

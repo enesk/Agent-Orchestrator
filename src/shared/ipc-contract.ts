@@ -287,6 +287,17 @@ export const goalSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
   completedAt: z.string().nullable(),
+  /** Gesetzt heißt: im Archiv — weder in der aktiven Liste noch auf dem Ticketboard. */
+  archivedAt: z.string().nullable(),
+})
+
+export const archivedGoalSchema = z.object({
+  goal: goalSchema,
+  ticketCount: z.number().int(),
+  doneCount: z.number().int(),
+  openCount: z.number().int(),
+  attachmentCount: z.number().int(),
+  commentCount: z.number().int(),
 })
 
 export const goalLogEntrySchema = z.object({
@@ -984,6 +995,35 @@ export const ipcContract = {
     },
     cancel: { request: numericIdSchema, response: goalSchema },
     retry: { request: numericIdSchema, response: goalSchema },
+    /** Das Archiv eines Projekts, zuletzt archiviertes Vorhaben zuerst. */
+    listArchived: {
+      request: z.object({ projectId: z.string() }),
+      response: z.array(archivedGoalSchema),
+    },
+    /**
+     * Die Tickets eines archivierten Vorhabens. Eigener Kanal, weil `tickets.list` genau
+     * diese Tickets ausblendet — das Archiv ist die einzige Stelle, die sie noch zeigt.
+     */
+    archivedTickets: {
+      request: z.object({ goalId: z.number().int() }),
+      response: z.array(ticketSchema),
+    },
+    /** Räumt ein beendetes Vorhaben vom Board weg. Ein laufendes wird abgewiesen. */
+    archive: { request: numericIdSchema, response: goalSchema },
+    /** Holt es zurück: `archived_at` wird geleert, der Status bleibt, wie er war. */
+    unarchive: { request: numericIdSchema, response: goalSchema },
+    /**
+     * Löscht ein archiviertes Vorhaben endgültig — mit Tickets, Kommentaren,
+     * Abhängigkeiten und den Anhangdateien. Nur aus dem Archiv heraus.
+     */
+    purge: {
+      request: numericIdSchema,
+      response: z.object({
+        goalId: z.number().int(),
+        tickets: z.number().int(),
+        attachments: z.number().int(),
+      }),
+    },
     log: {
       request: z.object({
         goalId: z.number().int(),
