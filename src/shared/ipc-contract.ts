@@ -333,6 +333,9 @@ export const appSettingsSchema = z.object({
   pushEnvironment: pushEnvironmentChoiceSchema,
   pushTriggers: pushTriggersSchema,
   openAtLogin: z.boolean(),
+  connectorEnabled: z.boolean(),
+  connectorPort: z.number().int().min(1).max(65535),
+  connectorPublicUrl: z.string().nullable(),
 })
 
 export const updateStateSchema = z.enum([
@@ -363,6 +366,24 @@ export const remoteStatusSchema = z.object({
   clientCount: z.number().int(),
   staticRoot: z.string(),
   contractVersion: z.string(),
+  error: z.string().nullable(),
+})
+
+/**
+ * Der claude.ai-Konnektor. `url` enthält das Geheimnis im Pfad; `connector.status` steht
+ * deshalb in `UNSUPPORTED_METHODS` der Fernzugriff-Brücke.
+ */
+export const connectorStatusSchema = z.object({
+  enabled: z.boolean(),
+  running: z.boolean(),
+  port: z.number().int().nullable(),
+  url: z.string(),
+  localUrl: z.string().nullable(),
+  publicBase: z.string(),
+  callCount: z.number().int(),
+  lastCallAt: z.string().nullable(),
+  lastCallTool: z.string().nullable(),
+  lastCallOutcome: z.string().nullable(),
   error: z.string().nullable(),
 })
 
@@ -1051,6 +1072,16 @@ export const ipcContract = {
     status: { request: z.void(), response: remoteStatusSchema },
   },
   /**
+   * Der MCP-Konnektor für claude.ai. Ein- und ausgeschaltet wird er über `settings.save`;
+   * hier stehen der Laufzustand und die vollständige Adresse samt Geheimnis — und
+   * `renewSecret`, das jeden alten Link sofort ungültig macht. Beide Methoden sind über die
+   * Fernzugriff-Brücke gesperrt: das Geheimnis darf nicht über `ao.eneskul.com` abrufbar sein.
+   */
+  connector: {
+    status: { request: z.void(), response: connectorStatusSchema },
+    renewSecret: { request: z.void(), response: connectorStatusSchema },
+  },
+  /**
    * Der APNs-Versand. `register` und `unregister` müssen vom iPhone kommen und sind deshalb
    * über die Brücke erreichbar; die Schlüsselverwaltung ist es nicht — sie gehört an den
    * Rechner, auf dem der Schlüsselbund liegt.
@@ -1192,6 +1223,8 @@ export const ipcEvents = {
   'log.entry': logEntrySchema,
   /** Brücke an oder aus, Gerät gekommen oder gegangen. */
   'remote.changed': remoteStatusSchema,
+  /** Konnektor an oder aus, neues Geheimnis, oder ein Aufruf von claude.ai ist angekommen. */
+  'connector.changed': connectorStatusSchema,
   /** Schlüssel hinterlegt, Gerät angemeldet, Meldung geschickt oder gescheitert. */
   'push.changed': pushSnapshotSchema,
   /**

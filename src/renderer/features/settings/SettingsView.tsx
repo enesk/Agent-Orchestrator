@@ -3,6 +3,7 @@ import { LANGUAGES, LANGUAGE_LABELS, type Language } from '@shared/i18n'
 import type {
   AppInfo,
   ClaudeStatus,
+  ConnectorStatus,
   PushDevice,
   PushEnvironmentChoice,
   PushSnapshot,
@@ -100,6 +101,13 @@ export function SettingsView() {
         enabled={settings.remoteEnabled}
         port={settings.remotePort}
         webuiPath={settings.webuiPath}
+        onSave={(patch) => void save(patch)}
+      />
+
+      <ConnectorSection
+        enabled={settings.connectorEnabled}
+        port={settings.connectorPort}
+        publicUrl={settings.connectorPublicUrl}
         onSave={(patch) => void save(patch)}
       />
 
@@ -367,6 +375,187 @@ function RemoteSection({ enabled, port, webuiPath, onSave }: RemoteSectionProps)
           </p>
         )}
       </div>
+    </Panel>
+  )
+}
+
+// ---------------------------------------------------------------------------
+
+interface ConnectorSectionProps {
+  enabled: boolean
+  port: number
+  publicUrl: string | null
+  onSave: (patch: {
+    connectorEnabled?: boolean
+    connectorPort?: number
+    connectorPublicUrl?: string | null
+  }) => void
+}
+
+/**
+ * Der claude.ai-Connector: Schalter, Port, die vollständige Adresse zum Kopieren und der
+ * Knopf, der ein neues Geheimnis erzeugt. Die Adresse enthält das Geheimnis und kommt
+ * ausschließlich über `connector.status` — dieser Kanal ist über die Fernzugriff-Brücke
+ * gesperrt, damit der Link nicht über `ao.eneskul.com` abrufbar ist.
+ */
+function ConnectorSection({ enabled, port, publicUrl, onSave }: ConnectorSectionProps) {
+  const t = useT()
+  const format = useFormat()
+  const { confirm, dialog } = useConfirm()
+  const [status, setStatus] = useState<ConnectorStatus | null>(null)
+  const [portDraft, setPortDraft] = useState(String(port))
+  const [baseDraft, setBaseDraft] = useState(publicUrl ?? '')
+  const [portError, setPortError] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    setPortDraft(String(port))
+  }, [port])
+
+  useEffect(() => {
+    setBaseDraft(publicUrl ?? '')
+  }, [publicUrl])
+
+  useEffect(() => {
+    window.api.connector.status().then(setStatus).catch(() => undefined)
+    return window.api.on('connector.changed', setStatus)
+  }, [])
+
+  const commitPort = (value: string): void => {
+    const parsed = Number.parseInt(value.trim(), 10)
+    if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) {
+      setPortError(t('settings.connector.portInvalid'))
+      return
+    }
+    setPortError(null)
+    if (parsed !== port) onSave({ connectorPort: parsed })
+  }
+
+  const commitBase = (value: string): void => {
+    const trimmed = value.trim()
+    const next = trimmed === '' ? null : trimmed.replace(/\/+$/, '')
+    if (next !== publicUrl) onSave({ connectorPublicUrl: next })
+  }
+
+  const copyUrl = (): void => {
+    if (!status) return
+    void navigator.clipboard.writeText(status.url).then(() => {
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2000)
+    })
+  }
+
+  const renew = async (): Promise<void> => {
+    const confirmed = await confirm({
+      title: t('settings.connector.renewConfirmTitle'),
+      message: t('settings.connector.renewConfirmMessage'),
+      confirmLabel: t('settings.connector.renew'),
+      danger: true,
+    })
+    if (!confirmed) return
+    const next = await window.api.connector.renewSecret()
+    setStatus(next)
+  }
+
+  return (
+    <Panel title={t('settings.connector')}>
+      <div className="flex flex-col gap-4">
+        <p className="text-xs text-ink-muted">{t('settings.connector.intro')}</p>
+
+        <Switch
+          label={t('settings.connector.enable')}
+          hint={t('settings.connector.enableHint')}
+          checked={enabled}
+          onChange={(checked) => onSave({ connectorEnabled: checked })}
+        />
+
+        <p className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
+          {t('settings.connector.warning')}
+        </p>
+
+        <div className="flex items-end gap-2">
+          <Input
+            className="w-28 font-mono"
+            label={t('settings.connector.port')}
+            value={portDraft}
+            inputMode="numeric"
+            onChange={(event) => setPortDraft(event.target.value)}
+            onBlur={(event) => commitPort(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') commitPort(event.currentTarget.value)
+            }}
+          />
+          {status && (
+            <Badge tone={status.running ? 'success' : 'neutral'} className="mb-2">
+              {status.running ? t('settings.connector.running') : t('settings.connector.stopped')}
+            </Badge>
+          )}
+          {status && (
+            <span className="mb-2 text-xs text-ink-muted">
+              {t('settings.connector.calls', { count: status.callCount })}
+            </span>
+          )}
+        </div>
+
+        {portError && <p className="text-xs text-danger">{portError}</p>}
+        {status?.error && <p className="text-xs text-danger">{status.error}</p>}
+
+        <div>
+          <p className="text-xs text-ink-faint">{t('settings.connector.url')}</p>
+          <p className="mt-1 select-text break-all font-mono text-xs text-ink">
+            {status?.url ?? ''}
+          </p>
+          <div className="mt-2 flex items-center gap-2">
+            <Button variant="secondary" onClick={copyUrl} disabled={!status}>
+              {copied ? t('settings.connector.copied') : t('settings.connector.copy')}
+            </Button>
+            <Button variant="secondary" onClick={() => void renew()}>
+              {t('settings.connector.renew')}
+            </Button>
+          </div>
+          <p className="mt-2 text-xs text-ink-faint">{t('settings.connector.urlHint')}</p>
+        </div>
+
+        {status?.localUrl && (
+          <p className="truncate text-[11px] text-ink-faint">
+            {t('settings.connector.localUrl')}:{' '}
+            <span className="select-text font-mono">{status.localUrl}</span>
+          </p>
+        )}
+
+        <div>
+          <Input
+            className="font-mono"
+            label={t('settings.connector.publicUrl')}
+            placeholder={status?.publicBase ?? ''}
+            value={baseDraft}
+            onChange={(event) => setBaseDraft(event.target.value)}
+            onBlur={(event) => commitBase(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') commitBase(event.currentTarget.value)
+            }}
+          />
+          <p className="mt-1 text-xs text-ink-faint">
+            {t('settings.connector.publicUrlHint', { url: status?.publicBase ?? '' })}
+          </p>
+        </div>
+
+        <p className="text-xs text-ink-muted">{t('settings.connector.scope')}</p>
+
+        {status &&
+          (status.lastCallAt === null ? (
+            <p className="text-[11px] text-ink-faint">{t('settings.connector.noCalls')}</p>
+          ) : (
+            <p className="text-[11px] text-ink-faint">
+              {t('settings.connector.lastCall', {
+                tool: status.lastCallTool ?? '—',
+                outcome: status.lastCallOutcome ?? '—',
+                time: format.dateTime(status.lastCallAt),
+              })}
+            </p>
+          ))}
+      </div>
+      {dialog}
     </Panel>
   )
 }

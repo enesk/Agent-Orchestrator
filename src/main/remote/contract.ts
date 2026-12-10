@@ -49,6 +49,12 @@ export const UNSUPPORTED_METHODS: readonly string[] = [
   // würde genau das anrichten, was die Aktualisierung vermeiden soll. Suchen und Status
   // lesen bleiben erlaubt.
   'updates.restart',
+  // Nachgetragen am 10.12.2026 mit dem claude.ai-Konnektor: `connector.status` liefert die
+  // vollständige Adresse samt Geheimnis, `connector.renewSecret` wechselt es. Über
+  // `ao.eneskul.com` wäre damit der Zugang zum zweiten Server abrufbar bzw. zerstörbar —
+  // beides gehört an den Rechner, so wie die MCP- und Schlüsselverwaltung.
+  'connector.status',
+  'connector.renewSecret',
 ]
 
 const unsupportedLookup = new Set(UNSUPPORTED_METHODS)

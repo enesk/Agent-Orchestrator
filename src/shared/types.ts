@@ -309,6 +309,15 @@ export interface AppSettings {
    * im Entwicklungsbetrieb zeigte der Eintrag auf die Electron-Hülle.
    */
   openAtLogin: boolean
+  /**
+   * Der MCP-Konnektor für claude.ai. Standardmäßig aus — eingeschaltet lauscht ein eigener
+   * Server auf {@link connectorPort}, erreichbar aus dem Internet über den Tunnel, geschützt
+   * allein durch das Geheimnis im Pfad.
+   */
+  connectorEnabled: boolean
+  connectorPort: number
+  /** Öffentliche Basisadresse des Tunnels; leer heißt `https://mcp.eneskul.com`. */
+  connectorPublicUrl: string | null
 }
 
 /** APNs kennt zwei getrennte Welten mit getrennten Gerätetoken. */
@@ -373,6 +382,26 @@ export interface PushStatus {
 export interface PushSnapshot {
   status: PushStatus
   devices: PushDevice[]
+}
+
+/**
+ * Laufzeitzustand des claude.ai-Konnektors, nicht gespeichert. `url` enthält das Geheimnis —
+ * deshalb ist `connector.status` über die Fernzugriff-Brücke gesperrt.
+ */
+export interface ConnectorStatus {
+  enabled: boolean
+  running: boolean
+  port: number | null
+  /** Die vollständige Adresse für claude.ai, mit Geheimnis im Pfad. */
+  url: string
+  /** Dieselbe Adresse auf 127.0.0.1 — zum Prüfen ohne Tunnel. `null`, solange nichts läuft. */
+  localUrl: string | null
+  publicBase: string
+  callCount: number
+  lastCallAt: string | null
+  lastCallTool: string | null
+  lastCallOutcome: string | null
+  error: string | null
 }
 
 /** Laufzeitzustand der Fernzugriff-Brücke, nicht gespeichert. */

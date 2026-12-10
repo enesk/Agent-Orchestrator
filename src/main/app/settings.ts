@@ -8,7 +8,7 @@ import {
   type Language,
   type Translator,
 } from '@shared/i18n'
-import { DEFAULT_REMOTE_PORT } from '@shared/constants'
+import { DEFAULT_CONNECTOR_PORT, DEFAULT_REMOTE_PORT } from '@shared/constants'
 import type { AppSettings, PushEnvironmentChoice, PushTriggers } from '@shared/types'
 
 /**
@@ -48,15 +48,30 @@ const DEFAULTS: AppSettings = {
   pushTriggers: DEFAULT_PUSH_TRIGGERS,
   // Aus: eine App, die sich ungefragt in den Autostart schreibt, ist eine Zumutung.
   openAtLogin: false,
+  // Der claude.ai-Konnektor ist aus: eingeschaltet ist er aus dem Internet erreichbar, und
+  // zwar ohne Cloudflare Access — nur das Geheimnis im Pfad steht davor.
+  connectorEnabled: false,
+  connectorPort: DEFAULT_CONNECTOR_PORT,
+  connectorPublicUrl: null,
+}
+
+/**
+ * Das Geheimnis des claude.ai-Konnektors liegt in derselben Datei wie die Einstellungen, ist
+ * aber **nicht** Teil von `AppSettings`: So geht es nicht bei jedem `settings.get` über den
+ * IPC und landet in keinem Abzug der Einstellungen. Abrufbar ist es allein über
+ * `connector.status`, und dieser Kanal ist über die Fernzugriff-Brücke gesperrt.
+ */
+interface SettingsStoreShape extends AppSettings {
+  connectorSecret?: string
 }
 
 // `language` steht bewusst nicht in den Store-Defaults: sonst läge dort ab dem ersten Start
 // ein Wert, und die Systemsprache käme nie zum Zug.
 const { language: _defaultLanguage, ...storeDefaults } = DEFAULTS
 
-const store = new Store<AppSettings>({
+const store = new Store<SettingsStoreShape>({
   name: 'settings',
-  defaults: storeDefaults as AppSettings,
+  defaults: storeDefaults as SettingsStoreShape,
 })
 
 /**
@@ -88,7 +103,19 @@ export function getSettings(): AppSettings {
     // Ein alter Stand kennt neu hinzugekommene Anlässe nicht; der Standard füllt sie auf.
     pushTriggers: { ...DEFAULT_PUSH_TRIGGERS, ...(store.get('pushTriggers') ?? {}) },
     openAtLogin: store.get('openAtLogin') ?? DEFAULTS.openAtLogin,
+    connectorEnabled: store.get('connectorEnabled') ?? DEFAULTS.connectorEnabled,
+    connectorPort: store.get('connectorPort') ?? DEFAULTS.connectorPort,
+    connectorPublicUrl: store.get('connectorPublicUrl') ?? null,
   }
+}
+
+/** `null`, solange noch kein Geheimnis erzeugt wurde. Wird nie protokolliert. */
+export function getConnectorSecret(): string | null {
+  return store.get('connectorSecret') ?? null
+}
+
+export function setConnectorSecret(secret: string): void {
+  store.set('connectorSecret', secret)
 }
 
 function pushEnvironment(value: unknown): PushEnvironmentChoice {
